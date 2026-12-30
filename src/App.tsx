@@ -226,24 +226,24 @@ function DojangWorkspace() {
   };
 
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 relative">
+    <div className="flex flex-col h-full bg-[#172554] text-white border-r border-[#1E3A8A] relative">
       <div
         className="h-[3px] w-full shrink-0"
         style={{
           background: `linear-gradient(90deg, ${logoTheme.primary} 0%, ${logoTheme.secondary} 100%)`,
         }}
       />
-      <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200 shrink-0">
+      <div className="h-16 px-6 flex items-center justify-between border-b border-white/15 shrink-0">
         <button
           type="button"
           onClick={() => {
             setActiveNav('dashboard');
             setMobileMenuOpen(false);
           }}
-          className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+          className="group flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
         >
           {logoUrl && !sidebarLogoError ? (
-            <div className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+            <div className="w-8 h-8 rounded-lg border border-white/25 bg-white flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105">
               <img
                 src={logoUrl}
                 alt={dojangName}
@@ -253,7 +253,7 @@ function DojangWorkspace() {
               />
             </div>
           ) : (
-            <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-display font-bold text-sm shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB] border border-white/25 text-white flex items-center justify-center font-display font-bold text-sm shrink-0 transition-transform duration-200 group-hover:scale-105">
               {(dojangName
                 .split(/\s+/)
                 .slice(0, 2)
@@ -261,14 +261,14 @@ function DojangWorkspace() {
                 .join('') || 'DK')}
             </div>
           )}
-          <span className="font-display font-bold text-base tracking-tight text-slate-900 truncate">
+          <span className="font-display font-bold text-base tracking-tight text-white truncate">
             {dojangName}
           </span>
         </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+          className="lg:hidden p-1.5 text-white/75 hover:text-white cursor-pointer"
           aria-label="Tutup menu"
         >
           <X className="w-5 h-5" />
@@ -278,8 +278,10 @@ function DojangWorkspace() {
       <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
         {NAV_GROUPS.map((group) => (
           <div key={group}>
-            <p className="px-3 text-[11px] font-semibold text-slate-400 mb-2">{group}</p>
-            <div className="space-y-0.5">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-sky-200/75 mb-2">
+              {group}
+            </p>
+            <div className="space-y-1">
               {NAV_ITEMS.filter((i) => i.group === group).map((item) => {
                 const Icon = item.icon;
                 const isActive = activeNav === item.id;
@@ -291,18 +293,22 @@ function DojangWorkspace() {
                       setActiveNav(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer transition-all duration-200 ease-out transform ${
                       isActive
-                        ? 'bg-blue-50 text-blue-800'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'bg-[#2563EB] text-white shadow-md shadow-black/25 translate-x-1'
+                        : 'text-white/90 hover:text-white hover:bg-white/15 hover:translate-x-1.5 hover:shadow-sm'
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-blue-700' : 'text-slate-400'
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ease-out ${
+                        isActive
+                          ? 'text-white scale-110'
+                          : 'text-sky-200 group-hover:text-white group-hover:scale-115 group-hover:-rotate-6'
                       }`}
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate transition-transform duration-200 ease-out group-hover:translate-x-0.5">
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
@@ -311,18 +317,18 @@ function DojangWorkspace() {
         ))}
       </nav>
 
-      <div className="p-4 border-t border-slate-200 shrink-0">
-        <p className="text-xs font-semibold text-slate-900 truncate">{defaultCoach}</p>
+      <div className="p-4 border-t border-white/15 bg-[#0F1B44]/70 shrink-0">
+        <p className="text-xs font-semibold text-white truncate">{defaultCoach}</p>
         {(data.settings?.address || data.settings?.city) && (
-          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+          <p className="text-[11px] text-sky-100/80 truncate mt-0.5">
             {data.settings?.address || data.settings?.city}
           </p>
         )}
-        <p className="text-[11px] text-slate-400 truncate mt-0.5">{data.user?.email}</p>
+        <p className="text-[11px] text-sky-200/70 truncate mt-0.5">{data.user?.email}</p>
         <button
           type="button"
           onClick={() => logoutUser()}
-          className="mt-3 w-full inline-flex items-center justify-center gap-2 px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+          className="mt-3 w-full inline-flex items-center justify-center gap-2 px-3 py-2 border border-white/25 bg-white/10 hover:bg-white/20 text-white text-xs font-medium rounded-lg transition-all duration-200 ease-out hover:-translate-y-0.5 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           Keluar Akun
