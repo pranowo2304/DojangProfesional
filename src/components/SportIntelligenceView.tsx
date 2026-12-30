@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Crosshair,
   ExternalLink,
+  Pencil,
   Plus,
   Radio,
   Save,
@@ -48,6 +49,7 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
   const [selectedRivalId, setSelectedRivalId] = useState<string>(rivals[0]?.id || '');
   const [activeVideoSlot, setActiveVideoSlot] = useState<'primary' | 'secondary'>('primary');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingRivalId, setEditingRivalId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -86,36 +88,77 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
     setAiError(null);
   };
 
-  const handleAddRivalSubmit = async (e: React.FormEvent) => {
+  const resetRivalForm = () => {
+    setEditingRivalId(null);
+    setName('');
+    setClubOrRegion('');
+    setWeightClass('Under 58kg');
+    setStance('Orthodox (Kiri Depan)');
+    setFightingStyle('');
+    setMatchedStudentId('');
+    setYoutubeUrl('');
+    setSecondaryYoutubeUrl('');
+    setScoutingNotes('');
+    setThreatLevel('Tinggi');
+  };
+
+  const startEditRival = (riv: Rival) => {
+    setEditingRivalId(riv.id);
+    setName(riv.name);
+    setClubOrRegion(riv.clubOrRegion);
+    setWeightClass(riv.weightClass);
+    setStance(riv.stance);
+    setFightingStyle(riv.fightingStyle);
+    setMatchedStudentId(riv.matchedStudentId || '');
+    setYoutubeUrl(riv.youtubeUrl || '');
+    setSecondaryYoutubeUrl(riv.secondaryYoutubeUrl || '');
+    setScoutingNotes(riv.scoutingNotes || '');
+    setThreatLevel(riv.threatLevel);
+    setShowAddForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRivalFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !fightingStyle.trim()) return;
     const matchedStu = students.find((s) => s.id === matchedStudentId);
 
     setSubmitting(true);
     try {
-      const createdId = await onAddRival({
-        name: name.trim(),
-        clubOrRegion: clubOrRegion.trim() || 'Kontingen Lawan',
-        weightClass,
-        stance,
-        fightingStyle: fightingStyle.trim(),
-        matchedStudentId: matchedStu?.id,
-        matchedStudentName: matchedStu?.fullName,
-        youtubeUrl: youtubeUrl.trim() || undefined,
-        secondaryYoutubeUrl: secondaryYoutubeUrl.trim() || undefined,
-        scoutingNotes: scoutingNotes.trim() || undefined,
-        threatLevel,
-      });
-      if (createdId) {
-        handleSelectRival(createdId);
+      if (editingRivalId) {
+        await onUpdateRival(editingRivalId, {
+          name: name.trim(),
+          clubOrRegion: clubOrRegion.trim() || 'Kontingen Lawan',
+          weightClass,
+          stance,
+          fightingStyle: fightingStyle.trim(),
+          matchedStudentId: matchedStu?.id || '',
+          matchedStudentName: matchedStu?.fullName || '',
+          youtubeUrl: youtubeUrl.trim(),
+          secondaryYoutubeUrl: secondaryYoutubeUrl.trim(),
+          scoutingNotes: scoutingNotes.trim(),
+          threatLevel,
+        });
+        setNotesDraft(null);
+      } else {
+        const createdId = await onAddRival({
+          name: name.trim(),
+          clubOrRegion: clubOrRegion.trim() || 'Kontingen Lawan',
+          weightClass,
+          stance,
+          fightingStyle: fightingStyle.trim(),
+          matchedStudentId: matchedStu?.id,
+          matchedStudentName: matchedStu?.fullName,
+          youtubeUrl: youtubeUrl.trim() || undefined,
+          secondaryYoutubeUrl: secondaryYoutubeUrl.trim() || undefined,
+          scoutingNotes: scoutingNotes.trim() || undefined,
+          threatLevel,
+        });
+        if (createdId) {
+          handleSelectRival(createdId);
+        }
       }
-      setName('');
-      setClubOrRegion('');
-      setFightingStyle('');
-      setYoutubeUrl('');
-      setSecondaryYoutubeUrl('');
-      setScoutingNotes('');
-      setMatchedStudentId('');
+      resetRivalForm();
       setShowAddForm(false);
     } finally {
       setSubmitting(false);
@@ -197,7 +240,15 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => setShowAddForm((v) => !v)}
+          onClick={() => {
+            if (showAddForm) {
+              resetRivalForm();
+              setShowAddForm(false);
+            } else {
+              resetRivalForm();
+              setShowAddForm(true);
+            }
+          }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -205,10 +256,14 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
         </button>
       </div>
 
-      {/* Add Rival Form */}
+      {/* Add / Edit Rival Form */}
       {showAddForm && (
-        <form onSubmit={handleAddRivalSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">Tambah Data Rival &amp; Tautan Video YouTube</h3>
+        <form onSubmit={handleRivalFormSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <h3 className="text-base font-bold text-slate-900">
+            {editingRivalId
+              ? 'Edit Profil Rival & Tautan Video YouTube'
+              : 'Tambah Data Rival & Tautan Video YouTube'}
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">Nama Atlet Rival *</label>
@@ -338,7 +393,10 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setShowAddForm(false)}
+              onClick={() => {
+                resetRivalForm();
+                setShowAddForm(false);
+              }}
               className="px-3 py-2 text-xs text-slate-600 cursor-pointer"
             >
               Batal
@@ -348,7 +406,11 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
               disabled={submitting}
               className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg cursor-pointer"
             >
-              {submitting ? 'Menyimpan...' : 'Simpan Profil Rival'}
+              {submitting
+                ? 'Menyimpan...'
+                : editingRivalId
+                ? 'Simpan Perubahan'
+                : 'Simpan Profil Rival'}
             </button>
           </div>
         </form>
@@ -440,6 +502,14 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditRival(selectedRival)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-blue-50 border border-slate-300 text-slate-700 hover:text-blue-700 text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit Rival
+                    </button>
                     <button
                       type="button"
                       onClick={() => onStartLiveMatchFromRival(selectedRival)}

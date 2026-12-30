@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Check, Clock, Plus, Trash2, Users } from 'lucide-react';
+import { Calendar, Check, Clock, Pencil, Plus, QrCode, Trash2, Users } from 'lucide-react';
 import {
   AttendanceRecord,
   DAYS_OF_WEEK,
@@ -7,13 +7,18 @@ import {
   Student,
   STUDENT_CATEGORIES,
 } from '../types/dojang';
-import { getTodayISO } from '../lib/formatters';
+import { getStudentRegistrationNumber, getTodayISO } from '../lib/formatters';
+import { QrAttendanceScannerModal } from './QrAttendanceScannerModal';
 
 interface ScheduleAttendanceViewProps {
   students: Student[];
   schedules: Schedule[];
   attendance: AttendanceRecord[];
   onAddSchedule: (input: Omit<Schedule, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onUpdateSchedule: (
+    id: string,
+    updates: Partial<Omit<Schedule, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>,
+  ) => Promise<void>;
   onDeleteSchedule: (id: string) => Promise<void>;
   onRecordAttendance: (input: {
     date: string;
@@ -31,6 +36,7 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
   schedules,
   attendance,
   onAddSchedule,
+  onUpdateSchedule,
   onDeleteSchedule,
   onRecordAttendance,
 }) => {
@@ -38,9 +44,11 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
   const [selectedDate, setSelectedDate] = useState(getTodayISO());
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>(schedules[0]?.id || '');
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
+  const [showQrScanner, setShowQrScanner] = useState(false);
 
-  // New schedule form state
+  // New / Edit schedule form state
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [dayOfWeek, setDayOfWeek] = useState<(typeof DAYS_OF_WEEK)[number]>('Senin');
   const [startTime, setStartTime] = useState('16:30');
   const [endTime, setEndTime] = useState('18:30');
@@ -98,23 +106,60 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
     }
   };
 
-  const handleCreateSchedule = async (e: React.FormEvent) => {
+  const resetScheduleForm = () => {
+    setEditingScheduleId(null);
+    setDayOfWeek('Senin');
+    setStartTime('16:30');
+    setEndTime('18:30');
+    setSessionName('');
+    setCategory('Kyorugi Prestasi');
+    setCoachName('');
+    setMatArea('Matras Utama A');
+  };
+
+  const startEditSchedule = (sc: Schedule) => {
+    setEditingScheduleId(sc.id);
+    setDayOfWeek(sc.dayOfWeek);
+    setStartTime(sc.startTime);
+    setEndTime(sc.endTime);
+    setSessionName(sc.sessionName);
+    setCategory(sc.category);
+    setCoachName(sc.coachName);
+    setMatArea(sc.matArea || '');
+    setActiveTab('jadwal');
+    setShowScheduleForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sessionName.trim() || !coachName.trim()) return;
     setSubmitting(true);
     try {
-      await onAddSchedule({
-        dayOfWeek,
-        startTime,
-        endTime,
-        sessionName: sessionName.trim(),
-        category,
-        coachName: coachName.trim(),
-        matArea: matArea.trim() || undefined,
-        active: true,
-      });
-      setSessionName('');
-      setCoachName('');
+      if (editingScheduleId) {
+        await onUpdateSchedule(editingScheduleId, {
+          dayOfWeek,
+          startTime,
+          endTime,
+          sessionName: sessionName.trim(),
+          category,
+          coachName: coachName.trim(),
+          matArea: matArea.trim(),
+          active: true,
+        });
+      } else {
+        await onAddSchedule({
+          dayOfWeek,
+          startTime,
+          endTime,
+          sessionName: sessionName.trim(),
+          category,
+          coachName: coachName.trim(),
+          matArea: matArea.trim() || undefined,
+          active: true,
+        });
+      }
+      resetScheduleForm();
       setShowScheduleForm(false);
     } finally {
       setSubmitting(false);
@@ -151,17 +196,41 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('jadwal');
-            setShowScheduleForm((v) => !v);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Tambah Jadwal Latihan
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {activeTab === 'absensi' && (
+            <button
+              type="button"
+              disabled={!selectedSchedule}
+              onClick={() => setShowQrScanner(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              Scan QR Absensi
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('jadwal');
+              if (showScheduleForm) {
+                resetScheduleForm();
+                setShowScheduleForm(false);
+              } else {
+                resetScheduleForm();
+                setShowScheduleForm(true);
+              }
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'absensi'
+                ? 'bg-white hover:bg-slate-50 border border-slate-300 text-slate-700'
+                : 'bg-blue-700 hover:bg-blue-800 text-white'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            {showScheduleForm ? 'Tutup Form' : 'Tambah Jadwal Latihan'}
+          </button>
+        </div>
       </div>
 
       {/* Tab 1: Daily Attendance */}
@@ -233,8 +302,14 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
                       <div>
                         <p className="text-sm font-semibold text-slate-900">{stu.fullName}</p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {stu.beltRank} · {stu.category}
+                          <span className="font-mono tabular-nums text-blue-700 font-medium">
+                            {getStudentRegistrationNumber(stu)}
+                          </span>{' '}
+                          · {stu.beltRank} · {stu.category}
                         </p>
+                        {rec?.note && (
+                          <p className="text-[11px] text-emerald-700 mt-0.5">{rec.note}</p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -287,10 +362,12 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
         <div className="space-y-5">
           {showScheduleForm && (
             <form
-              onSubmit={handleCreateSchedule}
+              onSubmit={handleSaveSchedule}
               className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
             >
-              <h3 className="text-sm font-bold text-slate-900">Buat Slot Jadwal Latihan Baru</h3>
+              <h3 className="text-sm font-bold text-slate-900">
+                {editingScheduleId ? 'Edit Jadwal Latihan' : 'Buat Slot Jadwal Latihan Baru'}
+              </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1.5">Hari *</label>
@@ -379,7 +456,10 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowScheduleForm(false)}
+                  onClick={() => {
+                    resetScheduleForm();
+                    setShowScheduleForm(false);
+                  }}
                   className="px-3 py-2 text-xs text-slate-600 cursor-pointer"
                 >
                   Batal
@@ -389,7 +469,11 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
                   disabled={submitting}
                   className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg cursor-pointer"
                 >
-                  {submitting ? 'Menyimpan...' : 'Simpan Jadwal'}
+                  {submitting
+                    ? 'Menyimpan...'
+                    : editingScheduleId
+                    ? 'Simpan Perubahan'
+                    : 'Simpan Jadwal'}
                 </button>
               </div>
             </form>
@@ -417,14 +501,26 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
                       {sc.category} · {sc.coachName}{sc.matArea ? ` · ${sc.matArea}` : ''}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteSchedule(sc.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-md cursor-pointer shrink-0"
-                    aria-label="Hapus jadwal"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditSchedule(sc)}
+                      className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md cursor-pointer"
+                      aria-label="Edit jadwal"
+                      title="Edit jadwal"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSchedule(sc.id)}
+                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+                      aria-label="Hapus jadwal"
+                      title="Hapus jadwal"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))
             ) : (
@@ -434,6 +530,17 @@ export const ScheduleAttendanceView: React.FC<ScheduleAttendanceViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {showQrScanner && selectedSchedule && (
+        <QrAttendanceScannerModal
+          selectedDate={selectedDate}
+          schedule={selectedSchedule}
+          students={students}
+          sessionAttendanceMap={sessionAttendanceMap}
+          onRecordAttendance={onRecordAttendance}
+          onClose={() => setShowQrScanner(false)}
+        />
       )}
     </div>
   );

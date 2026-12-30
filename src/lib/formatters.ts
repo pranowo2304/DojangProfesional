@@ -44,6 +44,43 @@ export function generateSafeId(prefix: string): string {
   return `${prefix}_${Date.now()}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
 }
 
+export function generateRegistrationNumber(
+  existingNumbers: (string | undefined)[],
+  joinDate?: string,
+): string {
+  const yearMatch = joinDate?.match(/^(\d{4})/);
+  const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+  const normalizedSet = new Set(
+    existingNumbers.filter(Boolean).map((n) => String(n).trim().toUpperCase()),
+  );
+
+  for (let seq = 1; seq <= 9999; seq += 1) {
+    const candidate = `TKD-${year}-${String(seq).padStart(4, '0')}`;
+    if (!normalizedSet.has(candidate)) {
+      return candidate;
+    }
+  }
+  const fallbackRand = Math.floor(1000 + Math.random() * 9000);
+  return `TKD-${year}-${fallbackRand}`;
+}
+
+export function getStudentRegistrationNumber(student: {
+  id: string;
+  registrationNumber?: string;
+  joinDate?: string;
+}): string {
+  const explicit = student.registrationNumber?.trim();
+  if (explicit) return explicit;
+  const yearMatch = student.joinDate?.match(/^(\d{4})/);
+  const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+  const cleanSuffix = student.id
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(-6)
+    .toUpperCase()
+    .padStart(6, '0');
+  return `TKD-${year}-${cleanSuffix}`;
+}
+
 export function clampText(value: string | undefined | null, maxLen: number): string {
   if (!value) return '';
   return value.trim().slice(0, maxLen);

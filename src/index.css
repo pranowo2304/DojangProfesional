@@ -31,3 +31,26 @@
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .member-card-print-area,
+  .member-card-print-area * {
+    visibility: visible;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .member-card-print-area {
+    position: fixed;
+    left: 50%;
+    top: 24px;
+    transform: translateX(-50%);
+    width: 540px;
+    max-width: 100%;
+  }
+}
+

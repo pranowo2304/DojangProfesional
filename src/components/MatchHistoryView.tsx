@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Medal, Plus, Trash2, Video, X } from 'lucide-react';
+import { Award, Medal, Pencil, Plus, Trash2, Video, X } from 'lucide-react';
 import {
   ACHIEVEMENT_OPTIONS,
   MatchHistoryRecord,
@@ -13,6 +13,12 @@ interface MatchHistoryViewProps {
   onAddMatchHistory: (
     input: Omit<MatchHistoryRecord, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
   ) => Promise<void>;
+  onUpdateMatchHistory: (
+    id: string,
+    updates: Partial<
+      Omit<MatchHistoryRecord, 'id' | 'ownerId' | 'studentId' | 'studentName' | 'createdAt' | 'updatedAt'>
+    >,
+  ) => Promise<void>;
   onDeleteMatchHistory: (id: string) => Promise<void>;
 }
 
@@ -20,10 +26,12 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   students,
   matchHistory,
   onAddMatchHistory,
+  onUpdateMatchHistory,
   onDeleteMatchHistory,
 }) => {
   const [studentFilter, setStudentFilter] = useState<string>('semua');
   const [showForm, setShowForm] = useState(false);
+  const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -78,34 +86,80 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
       .sort((a, b) => b.gold - a.gold || b.wins - a.wins);
   }, [students, matchHistory]);
 
+  const resetForm = () => {
+    setEditingHistoryId(null);
+    setStudentId('');
+    setTournamentName('');
+    setDate(getTodayISO());
+    setLocation('');
+    setDivision('');
+    setOpponentName('');
+    setOpponentClub('');
+    setScoreSummary('');
+    setResult('Menang');
+    setAchievement('Medali Emas');
+    setYoutubeUrl('');
+    setNotes('');
+  };
+
+  const startEditHistory = (m: MatchHistoryRecord) => {
+    setEditingHistoryId(m.id);
+    setStudentId(m.studentId);
+    setTournamentName(m.tournamentName);
+    setDate(m.date);
+    setLocation(m.location || '');
+    setDivision(m.division || '');
+    setOpponentName(m.opponentName);
+    setOpponentClub(m.opponentClub || '');
+    setScoreSummary(m.scoreSummary);
+    setResult(m.result);
+    setAchievement(m.achievement);
+    setYoutubeUrl(m.youtubeUrl || '');
+    setNotes(m.notes || '');
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const stu = students.find((s) => s.id === studentId);
-    if (!stu || !tournamentName.trim() || !opponentName.trim() || !scoreSummary.trim()) return;
+    if (!tournamentName.trim() || !opponentName.trim() || !scoreSummary.trim()) return;
 
     setSubmitting(true);
     try {
-      await onAddMatchHistory({
-        studentId: stu.id,
-        studentName: stu.fullName,
-        tournamentName: tournamentName.trim(),
-        date,
-        location: location.trim() || undefined,
-        division: division.trim() || stu.weightClass,
-        opponentName: opponentName.trim(),
-        opponentClub: opponentClub.trim() || undefined,
-        scoreSummary: scoreSummary.trim(),
-        result,
-        achievement,
-        youtubeUrl: youtubeUrl.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
-      setTournamentName('');
-      setOpponentName('');
-      setOpponentClub('');
-      setScoreSummary('');
-      setYoutubeUrl('');
-      setNotes('');
+      if (editingHistoryId) {
+        await onUpdateMatchHistory(editingHistoryId, {
+          tournamentName: tournamentName.trim(),
+          date,
+          location: location.trim(),
+          division: division.trim(),
+          opponentName: opponentName.trim(),
+          opponentClub: opponentClub.trim(),
+          scoreSummary: scoreSummary.trim(),
+          result,
+          achievement,
+          youtubeUrl: youtubeUrl.trim(),
+          notes: notes.trim(),
+        });
+      } else {
+        const stu = students.find((s) => s.id === studentId);
+        if (!stu) return;
+        await onAddMatchHistory({
+          studentId: stu.id,
+          studentName: stu.fullName,
+          tournamentName: tournamentName.trim(),
+          date,
+          location: location.trim() || undefined,
+          division: division.trim() || stu.weightClass,
+          opponentName: opponentName.trim(),
+          opponentClub: opponentClub.trim() || undefined,
+          scoreSummary: scoreSummary.trim(),
+          result,
+          achievement,
+          youtubeUrl: youtubeUrl.trim() || undefined,
+          notes: notes.trim() || undefined,
+        });
+      }
+      resetForm();
       setShowForm(false);
     } finally {
       setSubmitting(false);
@@ -168,7 +222,15 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => {
+            if (showForm) {
+              resetForm();
+              setShowForm(false);
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer"
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -176,22 +238,27 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
         </button>
       </div>
 
-      {/* Add History Form */}
+      {/* Add / Edit History Form */}
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">Catat Riwayat Pertandingan &amp; Pencapaian Atlet</h3>
+          <h3 className="text-base font-bold text-slate-900">
+            {editingHistoryId
+              ? 'Edit Riwayat Pertandingan & Pencapaian Atlet'
+              : 'Catat Riwayat Pertandingan & Pencapaian Atlet'}
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">Atlet Dojang *</label>
               <select
                 required
+                disabled={Boolean(editingHistoryId)}
                 value={studentId}
                 onChange={(e) => {
                   setStudentId(e.target.value);
                   const stu = students.find((s) => s.id === e.target.value);
                   if (stu) setDivision(stu.weightClass);
                 }}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm disabled:bg-slate-100 disabled:text-slate-600"
               >
                 <option value="">-- Pilih Atlet --</option>
                 {students.map((s) => (
@@ -324,7 +391,10 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                resetForm();
+                setShowForm(false);
+              }}
               className="px-3 py-2 text-xs text-slate-600 cursor-pointer"
             >
               Batal
@@ -334,7 +404,11 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
               disabled={submitting}
               className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg cursor-pointer"
             >
-              {submitting ? 'Menyimpan...' : 'Simpan Riwayat'}
+              {submitting
+                ? 'Menyimpan...'
+                : editingHistoryId
+                ? 'Simpan Perubahan'
+                : 'Simpan Riwayat'}
             </button>
           </div>
         </form>
@@ -425,7 +499,7 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                           {m.result}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         {embed && (
                           <button
                             type="button"
@@ -438,9 +512,19 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                         )}
                         <button
                           type="button"
+                          onClick={() => startEditHistory(m)}
+                          className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md cursor-pointer"
+                          aria-label="Edit riwayat"
+                          title="Edit riwayat tanding"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onDeleteMatchHistory(m.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-md cursor-pointer"
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
                           aria-label="Hapus riwayat"
+                          title="Hapus riwayat tanding"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

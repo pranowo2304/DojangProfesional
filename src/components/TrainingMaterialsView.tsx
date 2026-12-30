@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BookOpen, Clock, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   STUDENT_CATEGORIES,
   TRAINING_FOCUS_OPTIONS,
@@ -13,6 +13,10 @@ interface TrainingMaterialsViewProps {
   onAddMaterial: (
     input: Omit<TrainingMaterial, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
   ) => Promise<void>;
+  onUpdateMaterial: (
+    id: string,
+    updates: Partial<Omit<TrainingMaterial, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>,
+  ) => Promise<void>;
   onDeleteMaterial: (id: string) => Promise<void>;
 }
 
@@ -20,10 +24,12 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
   materials,
   defaultCoach,
   onAddMaterial,
+  onUpdateMaterial,
   onDeleteMaterial,
 }) => {
   const [focusFilter, setFocusFilter] = useState<string>('Semua');
   const [showForm, setShowForm] = useState(false);
+  const [editingMaterialId, setEditingMaterialId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [date, setDate] = useState(getTodayISO());
@@ -37,10 +43,44 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
   );
   const [notes, setNotes] = useState('');
 
+  useEffect(() => {
+    if (!editingMaterialId && !showForm) {
+      setCoachName(defaultCoach || 'Sabeum Pelatih');
+    }
+  }, [defaultCoach, editingMaterialId, showForm]);
+
   const filtered = useMemo(() => {
     if (focusFilter === 'Semua') return materials;
     return materials.filter((m) => m.focus === focusFilter);
   }, [materials, focusFilter]);
+
+  const resetForm = () => {
+    setEditingMaterialId(null);
+    setDate(getTodayISO());
+    setTitle('');
+    setFocus('Kyorugi Taktik');
+    setTargetCategory('Kyorugi Prestasi');
+    setCoachName(defaultCoach || 'Sabeum Pelatih');
+    setDurationMinutes('120');
+    setDrillsText(
+      '15 mnt — Dynamic Warm-up & Hip Mobility\n25 mnt — Speed Kick Target Pad (3 set x 20 rep)\n35 mnt — Tactical Sparring & Counter Drill\n15 mnt — Core & Cooling Down',
+    );
+    setNotes('');
+  };
+
+  const startEditMaterial = (mat: TrainingMaterial) => {
+    setEditingMaterialId(mat.id);
+    setDate(mat.date);
+    setTitle(mat.title);
+    setFocus(mat.focus);
+    setTargetCategory(mat.targetCategory);
+    setCoachName(mat.coachName);
+    setDurationMinutes(String(mat.durationMinutes));
+    setDrillsText(mat.drills.join('\n'));
+    setNotes(mat.notes || '');
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,18 +92,30 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
 
     setSubmitting(true);
     try {
-      await onAddMaterial({
-        date,
-        title: title.trim(),
-        focus,
-        targetCategory,
-        coachName: coachName.trim() || 'Sabeum',
-        durationMinutes: Number(durationMinutes) || 90,
-        drills,
-        notes: notes.trim() || undefined,
-      });
-      setTitle('');
-      setNotes('');
+      if (editingMaterialId) {
+        await onUpdateMaterial(editingMaterialId, {
+          date,
+          title: title.trim(),
+          focus,
+          targetCategory,
+          coachName: coachName.trim() || 'Sabeum',
+          durationMinutes: Number(durationMinutes) || 90,
+          drills,
+          notes: notes.trim(),
+        });
+      } else {
+        await onAddMaterial({
+          date,
+          title: title.trim(),
+          focus,
+          targetCategory,
+          coachName: coachName.trim() || 'Sabeum',
+          durationMinutes: Number(durationMinutes) || 90,
+          drills,
+          notes: notes.trim() || undefined,
+        });
+      }
+      resetForm();
       setShowForm(false);
     } finally {
       setSubmitting(false);
@@ -90,7 +142,15 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => {
+            if (showForm) {
+              resetForm();
+              setShowForm(false);
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -100,7 +160,9 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
 
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">Susun Program &amp; Materi Latihan Harian</h3>
+          <h3 className="text-base font-bold text-slate-900">
+            {editingMaterialId ? 'Edit Materi Latihan Harian' : 'Susun Program & Materi Latihan Harian'}
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">Tanggal *</label>
@@ -204,7 +266,10 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                resetForm();
+                setShowForm(false);
+              }}
               className="px-3 py-2 text-xs text-slate-600 cursor-pointer"
             >
               Batal
@@ -214,7 +279,11 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
               disabled={submitting}
               className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg cursor-pointer"
             >
-              {submitting ? 'Menyimpan...' : 'Publikasikan Materi'}
+              {submitting
+                ? 'Menyimpan...'
+                : editingMaterialId
+                ? 'Simpan Perubahan'
+                : 'Publikasikan Materi'}
             </button>
           </div>
         </form>
@@ -242,14 +311,26 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
                   <h3 className="text-lg font-bold text-slate-900 mt-1.5">{mat.title}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">Disusun oleh {mat.coachName}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteMaterial(mat.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 rounded-md self-start cursor-pointer"
-                  aria-label="Hapus materi"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 self-start">
+                  <button
+                    type="button"
+                    onClick={() => startEditMaterial(mat)}
+                    className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md cursor-pointer"
+                    aria-label="Edit materi"
+                    title="Edit materi"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteMaterial(mat.id)}
+                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
+                    aria-label="Hapus materi"
+                    title="Hapus materi"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 space-y-2">

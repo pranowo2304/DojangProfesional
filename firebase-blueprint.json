@@ -8,7 +8,9 @@
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "dojangName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "headCoach": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 300 },
         "city": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 30000 },
         "defaultMonthlyFee": { "type": "number" },
         "sampleSeeded": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -22,6 +24,7 @@
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registrationNumber": { "type": "string", "maxLength": 40 },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "gender": { "type": "string", "enum": ["Laki-laki", "Perempuan"] },
         "birthDate": { "type": "string", "maxLength": 20 },

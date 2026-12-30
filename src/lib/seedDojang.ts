@@ -25,6 +25,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     ownerId,
     dojangName: 'Dojang Koryo Nusantara',
     headCoach: 'Sabeum Nim Hendra Wijaya, Dan V',
+    address: 'Jl. Pajajaran No. 48, Cicendo, Bandung',
     city: 'Bandung, Jawa Barat',
     defaultMonthlyFee: 300000,
     sampleSeeded: true,
@@ -36,6 +37,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
   const students = [
     {
       id: stu1,
+      registrationNumber: 'TKD-2022-0001',
       fullName: 'Rafa Pratama Putra',
       gender: 'Laki-laki',
       birthDate: '2007-04-12',
@@ -53,6 +55,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     },
     {
       id: stu2,
+      registrationNumber: 'TKD-2022-0002',
       fullName: 'Nadia Kusuma Dewi',
       gender: 'Perempuan',
       birthDate: '2008-08-21',
@@ -70,6 +73,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     },
     {
       id: stu3,
+      registrationNumber: 'TKD-2023-0003',
       fullName: 'Bima Satria Nugraha',
       gender: 'Laki-laki',
       birthDate: '2006-11-03',
@@ -87,6 +91,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     },
     {
       id: stu4,
+      registrationNumber: 'TKD-2023-0004',
       fullName: 'Keisha Azzahra',
       gender: 'Perempuan',
       birthDate: '2010-02-19',
@@ -104,6 +109,7 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     },
     {
       id: stu5,
+      registrationNumber: 'TKD-2024-0005',
       fullName: 'Fajar Ramadhan',
       gender: 'Laki-laki',
       birthDate: '2012-06-27',

@@ -1,6 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
+  IdCard,
+  Pencil,
   Plus,
+  QrCode,
+  RefreshCw,
   Search,
   Trash2,
   UserPlus,
@@ -13,6 +18,7 @@ import {
   AthleteSwot,
   AttendanceRecord,
   BELT_RANKS,
+  DojangSettings,
   MatchHistoryRecord,
   Student,
   STUDENT_CATEGORIES,
@@ -23,11 +29,15 @@ import {
   buildWhatsAppUrl,
   formatIDR,
   GENERATED_ASSETS,
+  generateRegistrationNumber,
   getCurrentMonthKey,
+  getStudentRegistrationNumber,
   getTodayISO,
 } from '../lib/formatters';
+import { MemberCardModal } from './MemberCardModal';
 
 interface StudentsViewProps {
+  settings: DojangSettings | null;
   students: Student[];
   attendance: AttendanceRecord[];
   trainingLogs: TrainingLog[];
@@ -46,6 +56,7 @@ interface StudentsViewProps {
 }
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
+  settings,
   students,
   attendance,
   trainingLogs,
@@ -60,10 +71,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [statusFilter, setStatusFilter] = useState<string>('Semua');
   const [showForm, setShowForm] = useState(false);
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [cardStudentId, setCardStudentId] = useState<string | null>(null);
+  const [inspectorQrUrl, setInspectorQrUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [registrationNumber, setRegistrationNumber] = useState('');
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<'Laki-laki' | 'Perempuan'>('Laki-laki');
   const [birthDate, setBirthDate] = useState('');
@@ -75,15 +90,24 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [weightKg, setWeightKg] = useState<string>('55');
   const [heightCm, setHeightCm] = useState<string>('168');
   const [monthlyFee, setMonthlyFee] = useState<string>(String(defaultFee || 300000));
+  const [status, setStatus] = useState<Student['status']>('Aktif');
   const [joinDate, setJoinDate] = useState<string>(getTodayISO());
   const [autoInvoice, setAutoInvoice] = useState(true);
+
+  useEffect(() => {
+    if (!editingStudentId && !showForm) {
+      setMonthlyFee(String(defaultFee || 300000));
+    }
+  }, [defaultFee, editingStudentId, showForm]);
 
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
       const q = search.trim().toLowerCase();
+      const regNo = getStudentRegistrationNumber(s).toLowerCase();
       const matchesSearch =
         !q ||
         s.fullName.toLowerCase().includes(q) ||
+        regNo.includes(q) ||
         s.beltRank.toLowerCase().includes(q) ||
         s.weightClass.toLowerCase().includes(q) ||
         s.whatsapp.includes(q);
@@ -98,7 +122,44 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     [students, selectedStudentId],
   );
 
+  const cardStudent = useMemo(
+    () => students.find((s) => s.id === cardStudentId) || null,
+    [students, cardStudentId],
+  );
+
+  useEffect(() => {
+    if (!selectedStudent) {
+      setInspectorQrUrl('');
+      return;
+    }
+    let cancelled = false;
+    const regNo = getStudentRegistrationNumber(selectedStudent);
+    QRCode.toDataURL(regNo, {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0F172A', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setInspectorQrUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setInspectorQrUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStudent]);
+
   const resetForm = () => {
+    const today = getTodayISO();
+    setEditingStudentId(null);
+    setRegistrationNumber(
+      generateRegistrationNumber(
+        students.map((s) => getStudentRegistrationNumber(s)),
+        today,
+      ),
+    );
     setFullName('');
     setGender('Laki-laki');
     setBirthDate('');
@@ -110,9 +171,31 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setWeightKg('55');
     setHeightCm('168');
     setMonthlyFee(String(defaultFee || 300000));
-    setJoinDate(getTodayISO());
+    setStatus('Aktif');
+    setJoinDate(today);
     setAutoInvoice(true);
     setFormError(null);
+  };
+
+  const startEditStudent = (stu: Student) => {
+    setEditingStudentId(stu.id);
+    setRegistrationNumber(getStudentRegistrationNumber(stu));
+    setFullName(stu.fullName);
+    setGender(stu.gender);
+    setBirthDate(stu.birthDate || '');
+    setWhatsapp(stu.whatsapp);
+    setGuardianName(stu.guardianName || '');
+    setBeltRank(stu.beltRank);
+    setCategory(stu.category);
+    setWeightClass(stu.weightClass);
+    setWeightKg(stu.weightKg !== undefined ? String(stu.weightKg) : '');
+    setHeightCm(stu.heightCm !== undefined ? String(stu.heightCm) : '');
+    setMonthlyFee(String(stu.monthlyFee));
+    setStatus(stu.status);
+    setJoinDate(stu.joinDate);
+    setFormError(null);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -126,29 +209,70 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       return;
     }
 
+    const finalRegNo =
+      registrationNumber.trim().toUpperCase() ||
+      generateRegistrationNumber(
+        students.map((s) => getStudentRegistrationNumber(s)),
+        joinDate,
+      );
+
+    const duplicateReg = students.find(
+      (s) =>
+        s.id !== editingStudentId &&
+        getStudentRegistrationNumber(s).toUpperCase() === finalRegNo,
+    );
+    if (duplicateReg) {
+      setFormError(`Nomor registrasi ${finalRegNo} sudah digunakan oleh ${duplicateReg.fullName}.`);
+      return;
+    }
+
     setSubmitting(true);
     setFormError(null);
     try {
-      const monthKey = getCurrentMonthKey();
-      await onAddStudent(
-        {
+      const avatarUrl =
+        gender === 'Perempuan' ? GENERATED_ASSETS.athleteFemale : GENERATED_ASSETS.athleteMale;
+
+      if (editingStudentId) {
+        await onUpdateStudent(editingStudentId, {
+          registrationNumber: finalRegNo,
           fullName: fullName.trim(),
           gender,
-          birthDate: birthDate || undefined,
+          birthDate: birthDate || '',
           whatsapp: whatsapp.trim(),
-          guardianName: guardianName.trim() || undefined,
+          guardianName: guardianName.trim(),
           beltRank,
           category,
           weightClass,
-          weightKg: weightKg ? Number(weightKg) : undefined,
-          heightCm: heightCm ? Number(heightCm) : undefined,
+          weightKg: weightKg ? Number(weightKg) : 0,
+          heightCm: heightCm ? Number(heightCm) : 0,
           monthlyFee: Number(monthlyFee) || 0,
-          status: 'Aktif',
+          status,
           joinDate,
-          avatarUrl: gender === 'Perempuan' ? GENERATED_ASSETS.athleteFemale : GENERATED_ASSETS.athleteMale,
-        },
-        autoInvoice ? { monthKey, dueDate: `${monthKey}-10` } : undefined,
-      );
+          avatarUrl,
+        });
+      } else {
+        const monthKey = getCurrentMonthKey();
+        await onAddStudent(
+          {
+            registrationNumber: finalRegNo,
+            fullName: fullName.trim(),
+            gender,
+            birthDate: birthDate || undefined,
+            whatsapp: whatsapp.trim(),
+            guardianName: guardianName.trim() || undefined,
+            beltRank,
+            category,
+            weightClass,
+            weightKg: weightKg ? Number(weightKg) : undefined,
+            heightCm: heightCm ? Number(heightCm) : undefined,
+            monthlyFee: Number(monthlyFee) || 0,
+            status: 'Aktif',
+            joinDate,
+            avatarUrl,
+          },
+          autoInvoice ? { monthKey, dueDate: `${monthKey}-10` } : undefined,
+        );
+      }
       resetForm();
       setShowForm(false);
     } finally {
@@ -188,7 +312,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama atlet, sabuk, kelas, WA..."
+              placeholder="Cari nama atlet, no. registrasi, sabuk, WA..."
               className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
             />
           </div>
@@ -227,7 +351,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => {
+            if (showForm) {
+              resetForm();
+              setShowForm(false);
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {showForm ? <X className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
@@ -235,7 +367,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </button>
       </div>
 
-      {/* Registration Form Panel */}
+      {/* Registration / Edit Form Panel */}
       {showForm && (
         <form
           onSubmit={handleSubmit}
@@ -243,9 +375,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Formulir Registrasi Siswa / Atlet Baru</h2>
+              <h2 className="text-base font-bold text-slate-900">
+                {editingStudentId ? 'Edit Data Siswa / Atlet' : 'Formulir Registrasi Siswa / Atlet Baru'}
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Lengkapi biodata, tingkatan sabuk, kelas tanding, dan kontak WhatsApp orang tua/atlet.
+                {editingStudentId
+                  ? 'Perbarui biodata, tingkatan sabuk, kelas tanding, iuran bulanan, atau kontak WhatsApp.'
+                  : 'Lengkapi biodata, tingkatan sabuk, kelas tanding, dan kontak WhatsApp orang tua/atlet.'}
               </p>
             </div>
           </div>
@@ -257,6 +393,40 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Nomor Registrasi (untuk QR Code) *
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  value={registrationNumber}
+                  onChange={(e) => setRegistrationNumber(e.target.value.toUpperCase())}
+                  placeholder="TKD-2026-0001"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono uppercase tracking-wide focus:outline-none focus:border-blue-600"
+                />
+                <button
+                  type="button"
+                  title="Generate nomor registrasi otomatis"
+                  onClick={() =>
+                    setRegistrationNumber(
+                      generateRegistrationNumber(
+                        students
+                          .filter((s) => s.id !== editingStudentId)
+                          .map((s) => getStudentRegistrationNumber(s)),
+                        joinDate,
+                      ),
+                    )
+                  }
+                  className="p-2 border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">Nama Lengkap *</label>
               <input
@@ -404,23 +574,41 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               />
             </div>
 
-            <div className="flex items-end pb-2">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoInvoice}
-                  onChange={(e) => setAutoInvoice(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
-                />
-                <span>Buat tagihan iuran bulan ini secara otomatis</span>
-              </label>
-            </div>
+            {editingStudentId ? (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">Status Keanggotaan</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as Student['status'])}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-600"
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Cuti">Cuti</option>
+                  <option value="Non-Aktif">Non-Aktif</option>
+                </select>
+              </div>
+            ) : (
+              <div className="flex items-end pb-2">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoInvoice}
+                    onChange={(e) => setAutoInvoice(e.target.checked)}
+                    className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                  />
+                  <span>Buat tagihan iuran bulan ini secara otomatis</span>
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                resetForm();
+                setShowForm(false);
+              }}
               className="px-4 py-2 text-sm text-slate-600 hover:text-slate-900 cursor-pointer"
             >
               Batal
@@ -431,7 +619,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {submitting ? 'Menyimpan...' : 'Simpan Pendaftaran'}
+              {submitting
+                ? 'Menyimpan...'
+                : editingStudentId
+                ? 'Simpan Perubahan'
+                : 'Simpan Pendaftaran'}
             </button>
           </div>
         </form>
@@ -487,7 +679,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                             <div className="min-w-0">
                               <p className="font-semibold text-slate-900 truncate">{stu.fullName}</p>
                               <p className="text-xs text-slate-500 truncate">
-                                {stu.category} · {stu.gender}
+                                <span className="font-mono tabular-nums text-blue-700 font-medium">
+                                  {getStudentRegistrationNumber(stu)}
+                                </span>{' '}
+                                · {stu.category}
                               </p>
                             </div>
                           </div>
@@ -516,7 +711,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex items-center gap-2">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setCardStudentId(stu.id)}
+                              title="Kartu Anggota & QR Code"
+                              className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                            >
+                              <IdCard className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditStudent(stu)}
+                              title="Edit data siswa"
+                              className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
                             <a
                               href={buildWhatsAppUrl(
                                 stu.whatsapp,
@@ -533,6 +744,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               type="button"
                               onClick={() => {
                                 if (selectedStudentId === stu.id) setSelectedStudentId(null);
+                                if (cardStudentId === stu.id) setCardStudentId(null);
                                 onDeleteStudent(stu.id);
                               }}
                               title="Hapus siswa"
@@ -576,6 +788,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 />
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">{selectedStudent.fullName}</h3>
+                  <p className="font-mono tabular-nums text-xs font-semibold text-blue-700 mt-0.5">
+                    {getStudentRegistrationNumber(selectedStudent)}
+                  </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {selectedStudent.beltRank} · {selectedStudent.weightClass}
                   </p>
@@ -584,13 +799,57 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   </p>
                 </div>
               </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => startEditStudent(selectedStudent)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 rounded-lg cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudentId(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  aria-label="Tutup profil"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Inline QR Code & Kartu Anggota Strip */}
+            <div className="flex items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-16 h-16 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center shrink-0">
+                  {inspectorQrUrl ? (
+                    <img
+                      src={inspectorQrUrl}
+                      alt={`QR Code ${getStudentRegistrationNumber(selectedStudent)}`}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <QrCode className="w-6 h-6 text-slate-300" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">QR Code &amp; Kartu Anggota</p>
+                  <p className="font-mono tabular-nums text-xs text-slate-600 mt-0.5 truncate">
+                    {getStudentRegistrationNumber(selectedStudent)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Siap dipindai untuk absensi kehadiran
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setSelectedStudentId(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
-                aria-label="Tutup profil"
+                onClick={() => setCardStudentId(selectedStudent.id)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <IdCard className="w-3.5 h-3.5" />
+                Kartu Anggota
               </button>
             </div>
 
@@ -717,6 +976,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
         )}
       </div>
+
+      {cardStudent && (
+        <MemberCardModal
+          student={cardStudent}
+          settings={settings}
+          onClose={() => setCardStudentId(null)}
+        />
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -9,6 +9,7 @@ import {
   Menu,
   MessageCircle,
   Radio,
+  Settings,
   Trophy,
   Users,
   Wallet,
@@ -26,6 +27,7 @@ import { SportIntelligenceView } from './components/SportIntelligenceView';
 import { LiveMatchTrackerView } from './components/LiveMatchTrackerView';
 import { MatchHistoryView } from './components/MatchHistoryView';
 import { WhatsAppView } from './components/WhatsAppView';
+import { SettingsView } from './components/SettingsView';
 import { useDojangData } from './hooks/useDojangData';
 import { logoutUser } from './lib/firebase';
 import { NavSection, Rival } from './types/dojang';
@@ -48,9 +50,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'sport_intel', label: 'Sport Intelligence Rival', group: 'Sport Intelligence', icon: Crosshair },
   { id: 'live_match', label: 'Statistik Tanding Live', group: 'Sport Intelligence', icon: Radio },
   { id: 'whatsapp', label: 'Notifikasi WhatsApp', group: 'Komunikasi', icon: MessageCircle },
+  { id: 'settings', label: 'Pengaturan Sistem', group: 'Sistem', icon: Settings },
 ];
 
-const NAV_GROUPS = ['Operasional Dojang', 'Pembinaan Atlet', 'Sport Intelligence', 'Komunikasi'];
+const NAV_GROUPS = ['Operasional Dojang', 'Pembinaan Atlet', 'Sport Intelligence', 'Komunikasi', 'Sistem'];
 
 const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   dashboard: {
@@ -93,12 +96,23 @@ const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
     title: 'Notifikasi WhatsApp Otomatis',
     subtitle: 'Pengingat iuran jatuh tempo dan jadwal latihan siap kirim ke siswa atau orang tua',
   },
+  settings: {
+    title: 'Pengaturan Sistem Dojang',
+    subtitle: 'Kelola nama dojang, alamat, pelatih kepala, logo dojang, dan besaran iuran bulanan default',
+  },
 };
 
 function DojangWorkspace() {
   const data = useDojangData();
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarLogoError, setSidebarLogoError] = useState(false);
+
+  const logoUrl = data.settings?.logoUrl?.trim() || '';
+
+  useEffect(() => {
+    setSidebarLogoError(false);
+  }, [logoUrl]);
 
   if (!data.authReady) {
     return (
@@ -139,13 +153,29 @@ function DojangWorkspace() {
             setActiveNav('dashboard');
             setMobileMenuOpen(false);
           }}
-          className="flex items-center gap-2.5 text-left cursor-pointer"
+          className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
         >
-          <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-display font-bold text-sm shrink-0">
-            DK
-          </div>
-          <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap">
-            DojangKoryo
+          {logoUrl && !sidebarLogoError ? (
+            <div className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+              <img
+                src={logoUrl}
+                alt={dojangName}
+                referrerPolicy="no-referrer"
+                onError={() => setSidebarLogoError(true)}
+                className="w-full h-full object-contain p-0.5"
+              />
+            </div>
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-display font-bold text-sm shrink-0">
+              {(dojangName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() || '')
+                .join('') || 'DK')}
+            </div>
+          )}
+          <span className="font-display font-bold text-base tracking-tight text-slate-900 truncate">
+            {dojangName}
           </span>
         </button>
         <button
@@ -195,8 +225,13 @@ function DojangWorkspace() {
       </nav>
 
       <div className="p-4 border-t border-slate-200 shrink-0">
-        <p className="text-xs font-semibold text-slate-900 truncate">{dojangName}</p>
-        <p className="text-[11px] text-slate-500 truncate mt-0.5">{data.user?.email}</p>
+        <p className="text-xs font-semibold text-slate-900 truncate">{defaultCoach}</p>
+        {(data.settings?.address || data.settings?.city) && (
+          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+            {data.settings?.address || data.settings?.city}
+          </p>
+        )}
+        <p className="text-[11px] text-slate-400 truncate mt-0.5">{data.user?.email}</p>
         <button
           type="button"
           onClick={() => logoutUser()}
@@ -300,6 +335,7 @@ function DojangWorkspace() {
 
               {activeNav === 'students' && (
                 <StudentsView
+                  settings={data.settings}
                   students={data.students}
                   attendance={data.attendance}
                   trainingLogs={data.trainingLogs}
@@ -332,6 +368,7 @@ function DojangWorkspace() {
                   schedules={data.schedules}
                   attendance={data.attendance}
                   onAddSchedule={data.addSchedule}
+                  onUpdateSchedule={data.updateSchedule}
                   onDeleteSchedule={data.deleteSchedule}
                   onRecordAttendance={data.recordAttendance}
                 />
@@ -342,6 +379,7 @@ function DojangWorkspace() {
                   materials={data.materials}
                   defaultCoach={defaultCoach}
                   onAddMaterial={data.addTrainingMaterial}
+                  onUpdateMaterial={data.updateTrainingMaterial}
                   onDeleteMaterial={data.deleteTrainingMaterial}
                 />
               )}
@@ -386,6 +424,7 @@ function DojangWorkspace() {
                   students={data.students}
                   matchHistory={data.matchHistory}
                   onAddMatchHistory={data.addMatchHistory}
+                  onUpdateMatchHistory={data.updateMatchHistory}
                   onDeleteMatchHistory={data.deleteMatchHistory}
                 />
               )}
@@ -399,6 +438,13 @@ function DojangWorkspace() {
                   materials={data.materials}
                   whatsappLogs={data.whatsappLogs}
                   onLogWhatsApp={data.addWhatsAppLog}
+                />
+              )}
+
+              {activeNav === 'settings' && (
+                <SettingsView
+                  settings={data.settings}
+                  onSaveSettings={data.saveDojangSettings}
                 />
               )}
             </>

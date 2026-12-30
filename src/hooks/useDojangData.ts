@@ -178,6 +178,67 @@ export function useDojangData() {
 
   // --- CRUD Actions ---
 
+  const saveDojangSettings = useCallback(
+    async (input: {
+      dojangName: string;
+      headCoach: string;
+      address?: string;
+      city?: string;
+      logoUrl?: string;
+      defaultMonthlyFee: number;
+    }) => {
+      if (!uid) return;
+      const cleanDojangName = clampText(input.dojangName, 120);
+      const cleanHeadCoach = clampText(input.headCoach, 100);
+      const cleanAddress = clampText(input.address || '', 300);
+      const cleanCity = clampText(input.city || '', 100);
+      const cleanLogoUrl = (input.logoUrl || '').trim().slice(0, 30000);
+      const cleanFee = Math.max(
+        0,
+        Math.min(100000000, Math.round(Number(input.defaultMonthlyFee) || 0)),
+      );
+
+      try {
+        const ref = doc(db, 'dojangSettings', uid);
+        const existingSnap = await getDoc(ref);
+        if (existingSnap.exists()) {
+          await updateDoc(ref, {
+            dojangName: cleanDojangName,
+            headCoach: cleanHeadCoach,
+            address: cleanAddress,
+            city: cleanCity,
+            logoUrl: cleanLogoUrl,
+            defaultMonthlyFee: cleanFee,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            ownerId: uid,
+            dojangName: cleanDojangName,
+            headCoach: cleanHeadCoach,
+            address: cleanAddress,
+            city: cleanCity,
+            logoUrl: cleanLogoUrl,
+            defaultMonthlyFee: cleanFee,
+            sampleSeeded: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        const updatedSnap = await getDoc(ref);
+        if (updatedSnap.exists()) {
+          setSettings({
+            id: updatedSnap.id,
+            ...(updatedSnap.data() as Omit<DojangSettings, 'id'>),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `dojangSettings/${uid}`);
+      }
+    },
+    [uid],
+  );
+
   const addStudent = useCallback(
     async (
       input: Omit<Student, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>,
@@ -199,6 +260,9 @@ export function useDojangData() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (input.registrationNumber) {
+        cleanStudent.registrationNumber = clampText(input.registrationNumber, 40).toUpperCase();
+      }
       if (input.birthDate) cleanStudent.birthDate = clampText(input.birthDate, 20);
       if (input.guardianName) cleanStudent.guardianName = clampText(input.guardianName, 120);
       if (typeof input.weightKg === 'number' && !Number.isNaN(input.weightKg)) cleanStudent.weightKg = input.weightKg;
@@ -240,6 +304,9 @@ export function useDojangData() {
       const existingDoc = students.find((s) => s.id === id);
       if (!existingDoc) return;
       const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.registrationNumber !== undefined) {
+        payload.registrationNumber = clampText(updates.registrationNumber, 40).toUpperCase();
+      }
       if (updates.fullName !== undefined) payload.fullName = clampText(updates.fullName, 120);
       if (updates.gender !== undefined) payload.gender = updates.gender;
       if (updates.birthDate !== undefined) payload.birthDate = clampText(updates.birthDate, 20);
@@ -252,6 +319,8 @@ export function useDojangData() {
       if (updates.heightCm !== undefined) payload.heightCm = Number(updates.heightCm) || 0;
       if (updates.monthlyFee !== undefined) payload.monthlyFee = Math.max(0, Number(updates.monthlyFee) || 0);
       if (updates.status !== undefined) payload.status = updates.status;
+      if (updates.joinDate !== undefined) payload.joinDate = clampText(updates.joinDate, 20);
+      if (updates.avatarUrl !== undefined) payload.avatarUrl = clampText(updates.avatarUrl, 300);
 
       try {
         await updateDoc(doc(db, 'students', id), payload);
@@ -430,6 +499,29 @@ export function useDojangData() {
     [uid, fetchCollection],
   );
 
+  const updateSchedule = useCallback(
+    async (id: string, updates: Partial<Omit<Schedule, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>) => {
+      if (!uid) return;
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.dayOfWeek !== undefined) payload.dayOfWeek = updates.dayOfWeek;
+      if (updates.startTime !== undefined) payload.startTime = clampText(updates.startTime, 10);
+      if (updates.endTime !== undefined) payload.endTime = clampText(updates.endTime, 10);
+      if (updates.sessionName !== undefined) payload.sessionName = clampText(updates.sessionName, 120);
+      if (updates.category !== undefined) payload.category = clampText(updates.category, 60);
+      if (updates.coachName !== undefined) payload.coachName = clampText(updates.coachName, 100);
+      if (updates.matArea !== undefined) payload.matArea = clampText(updates.matArea, 60);
+      if (updates.active !== undefined) payload.active = updates.active;
+      try {
+        await updateDoc(doc(db, 'schedules', id), payload);
+        const list = await fetchCollection<Schedule>('schedules', 40);
+        setSchedules(list);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `schedules/${id}`);
+      }
+    },
+    [uid, fetchCollection],
+  );
+
   const deleteSchedule = useCallback(
     async (id: string) => {
       if (!uid) return;
@@ -513,6 +605,34 @@ export function useDojangData() {
         setMaterials(list.sort((a, b) => b.date.localeCompare(a.date)));
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `trainingMaterials/${id}`);
+      }
+    },
+    [uid, fetchCollection],
+  );
+
+  const updateTrainingMaterial = useCallback(
+    async (
+      id: string,
+      updates: Partial<Omit<TrainingMaterial, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>>,
+    ) => {
+      if (!uid) return;
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.date !== undefined) payload.date = clampText(updates.date, 20);
+      if (updates.title !== undefined) payload.title = clampText(updates.title, 160);
+      if (updates.focus !== undefined) payload.focus = updates.focus;
+      if (updates.targetCategory !== undefined) payload.targetCategory = clampText(updates.targetCategory, 60);
+      if (updates.coachName !== undefined) payload.coachName = clampText(updates.coachName, 100);
+      if (updates.durationMinutes !== undefined) {
+        payload.durationMinutes = Math.max(5, Math.min(600, Number(updates.durationMinutes) || 90));
+      }
+      if (updates.drills !== undefined) payload.drills = clampList(updates.drills, 20, 280);
+      if (updates.notes !== undefined) payload.notes = clampText(updates.notes, 1000);
+      try {
+        await updateDoc(doc(db, 'trainingMaterials', id), payload);
+        const list = await fetchCollection<TrainingMaterial>('trainingMaterials', 80);
+        setMaterials(list.sort((a, b) => b.date.localeCompare(a.date)));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `trainingMaterials/${id}`);
       }
     },
     [uid, fetchCollection],
@@ -787,6 +907,35 @@ export function useDojangData() {
     [uid, fetchCollection],
   );
 
+  const updateMatchHistory = useCallback(
+    async (
+      id: string,
+      updates: Partial<Omit<MatchHistoryRecord, 'id' | 'ownerId' | 'studentId' | 'studentName' | 'createdAt' | 'updatedAt'>>,
+    ) => {
+      if (!uid) return;
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.tournamentName !== undefined) payload.tournamentName = clampText(updates.tournamentName, 160);
+      if (updates.date !== undefined) payload.date = clampText(updates.date, 20);
+      if (updates.location !== undefined) payload.location = clampText(updates.location, 120);
+      if (updates.division !== undefined) payload.division = clampText(updates.division, 60);
+      if (updates.opponentName !== undefined) payload.opponentName = clampText(updates.opponentName, 120);
+      if (updates.opponentClub !== undefined) payload.opponentClub = clampText(updates.opponentClub, 120);
+      if (updates.scoreSummary !== undefined) payload.scoreSummary = clampText(updates.scoreSummary, 40);
+      if (updates.result !== undefined) payload.result = updates.result;
+      if (updates.achievement !== undefined) payload.achievement = updates.achievement;
+      if (updates.youtubeUrl !== undefined) payload.youtubeUrl = clampText(updates.youtubeUrl, 300);
+      if (updates.notes !== undefined) payload.notes = clampText(updates.notes, 1000);
+      try {
+        await updateDoc(doc(db, 'matchHistory', id), payload);
+        const list = await fetchCollection<MatchHistoryRecord>('matchHistory', 120);
+        setMatchHistory(list.sort((a, b) => b.date.localeCompare(a.date)));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `matchHistory/${id}`);
+      }
+    },
+    [uid, fetchCollection],
+  );
+
   const deleteMatchHistory = useCallback(
     async (id: string) => {
       if (!uid) return;
@@ -843,6 +992,7 @@ export function useDojangData() {
     matchHistory,
     whatsappLogs,
     handleLoadSampleData,
+    saveDojangSettings,
     addStudent,
     updateStudent,
     deleteStudent,
@@ -851,9 +1001,11 @@ export function useDojangData() {
     addFinanceTransaction,
     deleteFinanceTransaction,
     addSchedule,
+    updateSchedule,
     deleteSchedule,
     recordAttendance,
     addTrainingMaterial,
+    updateTrainingMaterial,
     deleteTrainingMaterial,
     addTrainingLog,
     saveAthleteSwot,
@@ -864,6 +1016,7 @@ export function useDojangData() {
     updateLiveMatch,
     deleteLiveMatch,
     addMatchHistory,
+    updateMatchHistory,
     deleteMatchHistory,
     addWhatsAppLog,
   };

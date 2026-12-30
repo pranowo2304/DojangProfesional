@@ -10,7 +10,8 @@ export type NavSection =
   | 'sport_intel'
   | 'live_match'
   | 'match_history'
-  | 'whatsapp';
+  | 'whatsapp'
+  | 'settings';
 
 export const BELT_RANKS = [
   'Putih (Geup 10)',
@@ -88,7 +89,9 @@ export interface DojangSettings {
   ownerId: string;
   dojangName: string;
   headCoach: string;
+  address?: string;
   city?: string;
+  logoUrl?: string;
   defaultMonthlyFee: number;
   sampleSeeded: boolean;
   createdAt?: Timestamp;
@@ -98,6 +101,7 @@ export interface DojangSettings {
 export interface Student {
   id: string;
   ownerId: string;
+  registrationNumber?: string;
   fullName: string;
   gender: 'Laki-laki' | 'Perempuan';
   birthDate?: string;

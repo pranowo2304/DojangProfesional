@@ -87,12 +87,14 @@ service cloud.firestore {
 
     function isValidDojangSettings(data) {
       return data.keys().hasAll(['ownerId', 'dojangName', 'headCoach', 'defaultMonthlyFee', 'sampleSeeded', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'dojangName', 'headCoach', 'city', 'defaultMonthlyFee', 'sampleSeeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dojangName', 'headCoach', 'address', 'city', 'logoUrl', 'defaultMonthlyFee', 'sampleSeeded', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && isStringBounded(data.dojangName, 2, 120)
         && isStringBounded(data.headCoach, 2, 100)
+        && isOptionalStringBounded(data, 'address', 300)
         && isOptionalStringBounded(data, 'city', 100)
+        && isOptionalStringBounded(data, 'logoUrl', 30000)
         && isValidNumber(data.defaultMonthlyFee, 0, 100000000)
         && data.sampleSeeded is bool
         && data.createdAt is timestamp
@@ -101,9 +103,10 @@ service cloud.firestore {
 
     function isValidStudent(data) {
       return data.keys().hasAll(['ownerId', 'fullName', 'gender', 'whatsapp', 'beltRank', 'category', 'weightClass', 'monthlyFee', 'status', 'joinDate', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'registrationNumber', 'fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
+        && isOptionalStringBounded(data, 'registrationNumber', 40)
         && isStringBounded(data.fullName, 2, 120)
         && data.gender in ['Laki-laki', 'Perempuan']
         && isOptionalStringBounded(data, 'birthDate', 20)
@@ -350,7 +353,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && (
           isAdmin() ||
-          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['dojangName', 'headCoach', 'city', 'defaultMonthlyFee', 'sampleSeeded', 'updatedAt']))
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['dojangName', 'headCoach', 'address', 'city', 'logoUrl', 'defaultMonthlyFee', 'sampleSeeded', 'updatedAt']))
         );
       allow delete: if false;
     }
@@ -365,7 +368,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && (
           isAdmin() ||
-          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'updatedAt']))
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['registrationNumber', 'fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'updatedAt']))
         );
       allow delete: if isVerified() && isValidId(studentId) && (isOwnerUid(existing().ownerId) || isAdmin());
     }
