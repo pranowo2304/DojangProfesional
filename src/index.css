@@ -6,10 +6,21 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --brand-primary: #1D4ED8;
+  --brand-primary-hover: #1E40AF;
+  --brand-primary-soft: #EFF6FF;
+  --brand-primary-border: #BFDBFE;
+  --brand-secondary: #DC2626;
+  --brand-secondary-soft: #FEF2F2;
+  --brand-dark: #0F172A;
+  --brand-canvas: #F8FAFC;
+}
+
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
+    background-color: var(--brand-canvas, #f8fafc);
     color: #0f172a;
   }
 
@@ -21,6 +32,21 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Preserve official World Taekwondo Chung (Blue) vs Hong (Red) colors inside Live Kyorugi scoreboards */
+.kyorugi-official-colors {
+  --color-blue-50: #eff6ff;
+  --color-blue-100: #dbeafe;
+  --color-blue-200: #bfdbfe;
+  --color-blue-300: #93c5fd;
+  --color-blue-400: #60a5fa;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+  --color-blue-800: #1e40af;
+  --color-blue-900: #1e3a8a;
+  --color-blue-950: #172554;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -53,4 +79,3 @@
     max-width: 100%;
   }
 }
-

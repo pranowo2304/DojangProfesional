@@ -31,9 +31,11 @@ import {
   Student,
 } from '../types/dojang';
 import { buildWhatsAppUrl, formatIDR, formatMonthLabel, GENERATED_ASSETS } from '../lib/formatters';
+import { DEFAULT_LOGO_THEME, LogoThemePalette } from '../lib/logoPalette';
 
 interface DashboardViewProps {
   settings: DojangSettings | null;
+  logoTheme?: LogoThemePalette;
   students: Student[];
   payments: Payment[];
   transactions: FinanceTransaction[];
@@ -49,6 +51,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   settings,
+  logoTheme = DEFAULT_LOGO_THEME,
   students,
   payments,
   transactions,
@@ -285,7 +288,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="Pemasukan" fill="#1d4ed8" radius={[4, 4, 0, 0]} maxBarSize={38} />
+                  <Bar dataKey="Pemasukan" fill={logoTheme.primary} radius={[4, 4, 0, 0]} maxBarSize={38} />
                   <Bar dataKey="Pengeluaran" fill="#cbd5e1" radius={[4, 4, 0, 0]} maxBarSize={38} />
                 </BarChart>
               </ResponsiveContainer>
@@ -330,7 +333,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     Ronde {activeLiveMatch.round} · {activeLiveMatch.status === 'active' ? 'Berlangsung' : 'Selesai'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-3 py-3 border-y border-slate-100">
+                <div className="kyorugi-official-colors grid grid-cols-2 gap-3 py-3 border-y border-slate-100">
                   <div>
                     <p className="text-xs font-medium text-blue-700">Chung (Biru)</p>
                     <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">{activeLiveMatch.chungName}</p>

@@ -125,14 +125,16 @@ export const TrainingMaterialsView: React.FC<TrainingMaterialsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+        <div className="flex flex-wrap items-center gap-2">
           {['Semua', ...TRAINING_FOCUS_OPTIONS].map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFocusFilter(f)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                focusFilter === f ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-2 text-xs rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                focusFilter === f
+                  ? 'bg-blue-700 border-blue-700 text-white font-semibold shadow-xs'
+                  : 'bg-white border-slate-300 text-slate-800 font-medium hover:bg-blue-50 hover:text-blue-800 hover:border-blue-300'
               }`}
             >
               {f}

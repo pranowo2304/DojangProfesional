@@ -30,6 +30,15 @@ import { WhatsAppView } from './components/WhatsAppView';
 import { SettingsView } from './components/SettingsView';
 import { useDojangData } from './hooks/useDojangData';
 import { logoutUser } from './lib/firebase';
+import {
+  applyLogoThemeToDocument,
+  clearLogoThemeOverride,
+  DEFAULT_LOGO_THEME,
+  extractPaletteFromLogo,
+  loadSavedLogoThemeOverride,
+  LogoThemePalette,
+  saveLogoThemeOverride,
+} from './lib/logoPalette';
 import { NavSection, Rival } from './types/dojang';
 
 interface NavItem {
@@ -107,12 +116,84 @@ function DojangWorkspace() {
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarLogoError, setSidebarLogoError] = useState(false);
+  const [logoTheme, setLogoTheme] = useState<LogoThemePalette>(DEFAULT_LOGO_THEME);
 
   const logoUrl = data.settings?.logoUrl?.trim() || '';
+  const ownerUid = data.user?.uid || '';
 
   useEffect(() => {
     setSidebarLogoError(false);
   }, [logoUrl]);
+
+  // Automatically sync entire UI color design to the uploaded Dojang logo
+  useEffect(() => {
+    let cancelled = false;
+
+    const syncTheme = async () => {
+      if (!ownerUid) {
+        applyLogoThemeToDocument(DEFAULT_LOGO_THEME);
+        setLogoTheme(DEFAULT_LOGO_THEME);
+        return;
+      }
+
+      const savedOverride = loadSavedLogoThemeOverride(ownerUid, logoUrl);
+      if (savedOverride) {
+        if (!cancelled) {
+          setLogoTheme(savedOverride);
+          applyLogoThemeToDocument(savedOverride);
+        }
+        return;
+      }
+
+      if (logoUrl) {
+        const extracted = await extractPaletteFromLogo(logoUrl);
+        if (!cancelled) {
+          const resolved = extracted || DEFAULT_LOGO_THEME;
+          setLogoTheme(resolved);
+          applyLogoThemeToDocument(resolved);
+        }
+      } else {
+        if (!cancelled) {
+          setLogoTheme(DEFAULT_LOGO_THEME);
+          applyLogoThemeToDocument(DEFAULT_LOGO_THEME);
+        }
+      }
+    };
+
+    syncTheme();
+    return () => {
+      cancelled = true;
+    };
+  }, [logoUrl, ownerUid]);
+
+  const handleUpdateLogoTheme = (nextTheme: LogoThemePalette, persistForLogoUrl?: string) => {
+    setLogoTheme(nextTheme);
+    applyLogoThemeToDocument(nextTheme);
+    if (ownerUid) {
+      const targetUrl = persistForLogoUrl !== undefined ? persistForLogoUrl : logoUrl;
+      if (nextTheme.source === 'custom') {
+        saveLogoThemeOverride(ownerUid, targetUrl, nextTheme);
+      } else {
+        clearLogoThemeOverride(ownerUid);
+      }
+    }
+  };
+
+  const handleResetLogoTheme = async (targetLogoUrl: string) => {
+    if (ownerUid) {
+      clearLogoThemeOverride(ownerUid);
+    }
+    const trimmed = targetLogoUrl.trim();
+    if (trimmed) {
+      const extracted = await extractPaletteFromLogo(trimmed);
+      const resolved = extracted || DEFAULT_LOGO_THEME;
+      setLogoTheme(resolved);
+      applyLogoThemeToDocument(resolved);
+    } else {
+      setLogoTheme(DEFAULT_LOGO_THEME);
+      applyLogoThemeToDocument(DEFAULT_LOGO_THEME);
+    }
+  };
 
   if (!data.authReady) {
     return (
@@ -145,7 +226,13 @@ function DojangWorkspace() {
   };
 
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200">
+    <div className="flex flex-col h-full bg-white border-r border-slate-200 relative">
+      <div
+        className="h-[3px] w-full shrink-0"
+        style={{
+          background: `linear-gradient(90deg, ${logoTheme.primary} 0%, ${logoTheme.secondary} 100%)`,
+        }}
+      />
       <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200 shrink-0">
         <button
           type="button"
@@ -245,7 +332,7 @@ function DojangWorkspace() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[var(--brand-canvas)] flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {renderSidebarContent()}
@@ -266,8 +353,14 @@ function DojangWorkspace() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean 3-Zone Top Bar */}
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 sticky top-0 z-30">
+        {/* Clean 3-Zone Top Bar with Logo Brand Accent */}
+        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6 sticky top-0 z-30 relative">
+          <div
+            className="absolute top-0 left-0 right-0 h-[3px]"
+            style={{
+              background: `linear-gradient(90deg, ${logoTheme.primary} 0%, ${logoTheme.primary} 65%, ${logoTheme.secondary} 100%)`,
+            }}
+          />
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -289,9 +382,10 @@ function DojangWorkspace() {
               <button
                 type="button"
                 onClick={() => setActiveNav('live_match')}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                style={{ backgroundColor: logoTheme.dark }}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 hover:opacity-90 text-white text-xs font-medium rounded-lg transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Radio className="w-3.5 h-3.5 text-red-400" />
+                <Radio className="w-3.5 h-3.5" style={{ color: logoTheme.secondary }} />
                 Live Match Stats
               </button>
             )}
@@ -319,6 +413,7 @@ function DojangWorkspace() {
               {activeNav === 'dashboard' && (
                 <DashboardView
                   settings={data.settings}
+                  logoTheme={logoTheme}
                   students={data.students}
                   payments={data.payments}
                   transactions={data.transactions}
@@ -336,6 +431,7 @@ function DojangWorkspace() {
               {activeNav === 'students' && (
                 <StudentsView
                   settings={data.settings}
+                  logoTheme={logoTheme}
                   students={data.students}
                   attendance={data.attendance}
                   trainingLogs={data.trainingLogs}
@@ -386,24 +482,35 @@ function DojangWorkspace() {
 
               {activeNav === 'athlete_eval' && (
                 <AthleteEvalSwotView
+                  settings={data.settings}
+                  logoTheme={logoTheme}
                   students={data.students}
                   trainingLogs={data.trainingLogs}
                   athleteSwots={data.athleteSwots}
                   matchHistory={data.matchHistory}
+                  attendance={data.attendance}
                   onAddTrainingLog={data.addTrainingLog}
                   onSaveAthleteSwot={data.saveAthleteSwot}
+                  onLogWhatsApp={data.addWhatsAppLog}
                 />
               )}
 
               {activeNav === 'sport_intel' && (
                 <SportIntelligenceView
+                  settings={data.settings}
+                  logoTheme={logoTheme}
                   students={data.students}
                   rivals={data.rivals}
                   liveMatches={data.liveMatches}
+                  trainingLogs={data.trainingLogs}
+                  matchHistory={data.matchHistory}
+                  athleteSwots={data.athleteSwots}
+                  attendance={data.attendance}
                   onAddRival={data.addRival}
                   onUpdateRival={data.updateRival}
                   onDeleteRival={data.deleteRival}
                   onStartLiveMatchFromRival={handleStartLiveMatchFromRival}
+                  onLogWhatsApp={data.addWhatsAppLog}
                 />
               )}
 
@@ -444,6 +551,9 @@ function DojangWorkspace() {
               {activeNav === 'settings' && (
                 <SettingsView
                   settings={data.settings}
+                  logoTheme={logoTheme}
+                  onUpdateLogoTheme={handleUpdateLogoTheme}
+                  onResetLogoTheme={handleResetLogoTheme}
                   onSaveSettings={data.saveDojangSettings}
                 />
               )}

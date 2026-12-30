@@ -6,6 +6,18 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
   const today = getTodayISO();
   const monthKey = getCurrentMonthKey();
 
+  const shiftDaysISO = (daysBack: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() - daysBack);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  const dateMinus21 = shiftDaysISO(21);
+  const dateMinus14 = shiftDaysISO(14);
+  const dateMinus7 = shiftDaysISO(7);
+
   const stu1 = `stu_demo_rafa_${ownerId.slice(0, 6)}`;
   const stu2 = `stu_demo_nadia_${ownerId.slice(0, 6)}`;
   const stu3 = `stu_demo_bima_${ownerId.slice(0, 6)}`;
@@ -353,8 +365,44 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     batch.set(doc(db, 'trainingMaterials', id), { ownerId, ...rest, createdAt: ts, updatedAt: ts });
   }
 
-  // 3 Training Logs
+  // 7 Training Logs (multi-session chronological trend data)
   const logs = [
+    {
+      id: `log_demo_1a_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      date: dateMinus21,
+      sessionTitle: 'Fondasi Footwork & Cut Kick Jarak Menengah',
+      techniqueScore: 81,
+      staminaScore: 76,
+      speedScore: 84,
+      disciplineScore: 90,
+      coachNotes: 'Timing kaki depan mulai terbentuk, masih butuh peningkatan kapasitas kardio ronde 3.',
+    },
+    {
+      id: `log_demo_1b_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      date: dateMinus14,
+      sessionTitle: 'Interval HIIT & Counter Dwit Chagi',
+      techniqueScore: 85,
+      staminaScore: 80,
+      speedScore: 87,
+      disciplineScore: 92,
+      coachNotes: 'Stamina naik stabil pada simulasi 3x2 menit, recovery napas antar ronde lebih cepat.',
+    },
+    {
+      id: `log_demo_1c_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      date: dateMinus7,
+      sessionTitle: 'Simulasi Tanding Southpaw & Kontrol Pinggir Matras',
+      techniqueScore: 87,
+      staminaScore: 82,
+      speedScore: 89,
+      disciplineScore: 93,
+      coachNotes: 'Angle-step melawan southpaw efektif mengurangi pelanggaran keluar garis.',
+    },
     {
       id: `log_demo_1_${ownerId.slice(0, 6)}`,
       studentId: stu1,
@@ -366,6 +414,18 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
       speedScore: 91,
       disciplineScore: 94,
       coachNotes: 'Kecepatan reaksi counter sangat tajam. Perlu menjaga tempo napas di ronde ke-3.',
+    },
+    {
+      id: `log_demo_2a_${ownerId.slice(0, 6)}`,
+      studentId: stu2,
+      studentName: 'Nadia Kusuma Dewi',
+      date: dateMinus14,
+      sessionTitle: 'Kontrol Jarak & Variasi Bandal Chagi',
+      techniqueScore: 82,
+      staminaScore: 83,
+      speedScore: 81,
+      disciplineScore: 93,
+      coachNotes: 'Disiplin latihan sangat baik, akurasi tendangan atas masih perlu ditambah.',
     },
     {
       id: `log_demo_2_${ownerId.slice(0, 6)}`,
@@ -563,6 +623,22 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
       result: 'Menang',
       achievement: 'Medali Emas',
       notes: 'Skor presentasi terbaik di babak final Taegeuk 7 & Koryo.',
+    },
+    {
+      id: `mh_demo_4_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      tournamentName: 'Sirkuit Nasional Taekwondo Seri II 2026',
+      date: '2026-08-22',
+      location: 'GOR Ciracas, Jakarta',
+      division: 'Junior Putra Under 58kg',
+      opponentName: 'Dimas Ardiansyah',
+      opponentClub: 'Pelatda DKI Jakarta',
+      scoreSummary: '1-2 (11-9, 7-12, 9-10)',
+      result: 'Kalah',
+      achievement: 'Medali Perak',
+      youtubeUrl: 'https://www.youtube.com/watch?v=M9G-T4lN69A',
+      notes: 'Unggul di ronde 1 lewat body counter, namun kehilangan 3 poin head kick di clinch ronde 3.',
     },
   ];
 

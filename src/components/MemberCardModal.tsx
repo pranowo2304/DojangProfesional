@@ -3,10 +3,12 @@ import QRCode from 'qrcode';
 import { Check, Copy, Download, Printer, QrCode, X } from 'lucide-react';
 import { DojangSettings, Student } from '../types/dojang';
 import { GENERATED_ASSETS, getStudentRegistrationNumber } from '../lib/formatters';
+import { DEFAULT_LOGO_THEME, LogoThemePalette } from '../lib/logoPalette';
 
 interface MemberCardModalProps {
   student: Student;
   settings: DojangSettings | null;
+  logoTheme?: LogoThemePalette;
   onClose: () => void;
 }
 
@@ -50,6 +52,7 @@ function drawRoundedRect(
 export const MemberCardModal: React.FC<MemberCardModalProps> = ({
   student,
   settings,
+  logoTheme = DEFAULT_LOGO_THEME,
   onClose,
 }) => {
   const regNumber = getStudentRegistrationNumber(student);
@@ -137,7 +140,7 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
     ctx.textAlign = 'center';
     ctx.fillText(student.fullName.slice(0, 32), 240, 452);
 
-    ctx.fillStyle = '#1D4ED8';
+    ctx.fillStyle = logoTheme.primary;
     ctx.font = '700 24px "JetBrains Mono", monospace';
     ctx.fillText(regNumber, 240, 492);
 
@@ -170,11 +173,13 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
       drawRoundedRect(ctx, 0, 0, W, H, 28);
       ctx.clip();
 
-      // Top dark slate header
-      ctx.fillStyle = '#0F172A';
+      // Top header band harmonized with logo
+      ctx.fillStyle = logoTheme.dark;
       ctx.fillRect(0, 0, W, 152);
-      ctx.fillStyle = '#1D4ED8';
-      ctx.fillRect(0, 146, W, 6);
+      ctx.fillStyle = logoTheme.primary;
+      ctx.fillRect(0, 146, W * 0.65, 6);
+      ctx.fillStyle = logoTheme.secondary;
+      ctx.fillRect(W * 0.65, 146, W * 0.35, 6);
 
       // Logo or monogram
       const logoImg = logoUrl ? await loadImageSafe(logoUrl) : null;
@@ -184,7 +189,7 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
         ctx.fill();
         ctx.drawImage(logoImg, 52, 42, 68, 68);
       } else {
-        ctx.fillStyle = '#1D4ED8';
+        ctx.fillStyle = logoTheme.primary;
         drawRoundedRect(ctx, 44, 34, 84, 84, 16);
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
@@ -206,7 +211,7 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
       ctx.fillText(dojangAddress.slice(0, 52), 150, 108);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#93C5FD';
+      ctx.fillStyle = '#E2E8F0';
       ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
       ctx.fillText('KARTU ANGGOTA ATLET', W - 44, 72);
       ctx.fillStyle = '#94A3B8';
@@ -240,7 +245,7 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
       ctx.font = '600 16px "DM Sans", sans-serif';
       ctx.fillText('Nomor Registrasi', 206, 304);
 
-      ctx.fillStyle = '#1D4ED8';
+      ctx.fillStyle = logoTheme.primary;
       ctx.font = '700 28px "JetBrains Mono", monospace';
       ctx.fillText(regNumber, 206, 340);
 
@@ -361,8 +366,17 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
         {/* Printable Member ID Card */}
         <div className="p-6 bg-slate-50 print:bg-white print:p-0 flex justify-center">
           <div className="member-card-print-area w-full max-w-[560px] bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm print:shadow-none print:border print:border-slate-300">
-            {/* Card Header Band */}
-            <div className="bg-slate-900 border-b-[3px] border-blue-700 px-5 py-4 flex items-center justify-between gap-4">
+            {/* Card Header Band harmonized with logo colors */}
+            <div
+              className="px-5 py-4 flex items-center justify-between gap-4 relative"
+              style={{ backgroundColor: logoTheme.dark }}
+            >
+              <div
+                className="absolute bottom-0 left-0 right-0 h-[3px]"
+                style={{
+                  background: `linear-gradient(90deg, ${logoTheme.primary} 0%, ${logoTheme.primary} 65%, ${logoTheme.secondary} 100%)`,
+                }}
+              />
               <div className="flex items-center gap-3 min-w-0">
                 {logoUrl && !logoError ? (
                   <div className="w-11 h-11 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
@@ -387,7 +401,7 @@ export const MemberCardModal: React.FC<MemberCardModalProps> = ({
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-[11px] font-semibold text-blue-300 whitespace-nowrap">
+                <p className="text-[11px] font-semibold text-blue-200 whitespace-nowrap">
                   Kartu Anggota Atlet
                 </p>
                 <p className="text-[10px] text-slate-400">Taekwondo ID</p>

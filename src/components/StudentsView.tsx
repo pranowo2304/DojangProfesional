@@ -35,9 +35,11 @@ import {
   getTodayISO,
 } from '../lib/formatters';
 import { MemberCardModal } from './MemberCardModal';
+import { DEFAULT_LOGO_THEME, LogoThemePalette } from '../lib/logoPalette';
 
 interface StudentsViewProps {
   settings: DojangSettings | null;
+  logoTheme?: LogoThemePalette;
   students: Student[];
   attendance: AttendanceRecord[];
   trainingLogs: TrainingLog[];
@@ -57,6 +59,7 @@ interface StudentsViewProps {
 
 export const StudentsView: React.FC<StudentsViewProps> = ({
   settings,
+  logoTheme = DEFAULT_LOGO_THEME,
   students,
   attendance,
   trainingLogs,
@@ -643,25 +646,32 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 text-xs font-medium text-slate-500 bg-slate-50/70">
-                    <th className="py-3 px-4">Atlet</th>
-                    <th className="py-3 px-4">Sabuk &amp; Divisi</th>
-                    <th className="py-3 px-4">WhatsApp</th>
-                    <th className="py-3 px-4 text-right">Iuran/Bln</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Aksi</th>
+                  <tr className="bg-[#1D4ED8] text-white text-xs font-semibold tracking-wide">
+                    <th className="py-3.5 px-4">Atlet</th>
+                    <th className="py-3.5 px-4">Sabuk &amp; Divisi</th>
+                    <th className="py-3.5 px-4">WhatsApp</th>
+                    <th className="py-3.5 px-4 text-right">Iuran/Bln</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredStudents.map((stu) => {
+                <tbody className="divide-y divide-white/80 text-sm">
+                  {filteredStudents.map((stu, idx) => {
                     const isSelected = stu.id === selectedStudentId;
+                    const isBlueRow = idx % 2 === 0;
+                    const rowBgClass = isBlueRow
+                      ? isSelected
+                        ? 'bg-[#BFDBFE] ring-2 ring-inset ring-[#1D4ED8]'
+                        : 'bg-[#DBEAFE] hover:bg-[#BFDBFE]'
+                      : isSelected
+                      ? 'bg-[#D8B4FE] ring-2 ring-inset ring-purple-700'
+                      : 'bg-[#E9D5FF] hover:bg-[#D8B4FE]';
+
                     return (
                       <tr
                         key={stu.id}
                         onClick={() => setSelectedStudentId(stu.id)}
-                        className={`transition-colors cursor-pointer ${
-                          isSelected ? 'bg-blue-50/60' : 'hover:bg-slate-50'
-                        }`}
+                        className={`transition-colors cursor-pointer ${rowBgClass}`}
                       >
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
@@ -674,12 +684,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               }
                               alt={stu.fullName}
                               referrerPolicy="no-referrer"
-                              className="w-9 h-9 rounded-full object-cover bg-slate-100 shrink-0"
+                              className="w-9 h-9 rounded-full object-cover bg-white ring-2 ring-white/80 shrink-0"
                             />
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-900 truncate">{stu.fullName}</p>
-                              <p className="text-xs text-slate-500 truncate">
-                                <span className="font-mono tabular-nums text-blue-700 font-medium">
+                              <p className="font-semibold text-slate-950 truncate">{stu.fullName}</p>
+                              <p
+                                className={`text-xs truncate ${
+                                  isBlueRow ? 'text-slate-800' : 'text-purple-950/85'
+                                }`}
+                              >
+                                <span
+                                  className={`font-mono tabular-nums font-semibold ${
+                                    isBlueRow ? 'text-[#1E3A8A]' : 'text-purple-900'
+                                  }`}
+                                >
                                   {getStudentRegistrationNumber(stu)}
                                 </span>{' '}
                                 · {stu.category}
@@ -688,23 +706,33 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           </div>
                         </td>
                         <td className="py-3 px-4">
-                          <p className="text-slate-900 text-xs font-medium">{stu.beltRank}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">{stu.weightClass}</p>
+                          <p className="text-slate-950 text-xs font-semibold">{stu.beltRank}</p>
+                          <p
+                            className={`text-xs mt-0.5 ${
+                              isBlueRow ? 'text-slate-800' : 'text-purple-950/85'
+                            }`}
+                          >
+                            {stu.weightClass}
+                          </p>
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-600">
+                        <td
+                          className={`py-3 px-4 font-mono tabular-nums text-xs font-medium ${
+                            isBlueRow ? 'text-slate-900' : 'text-purple-950'
+                          }`}
+                        >
                           {stu.whatsapp}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-medium text-slate-900">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-semibold text-slate-950">
                           {formatIDR(stu.monthlyFee)}
                         </td>
                         <td className="py-3 px-4">
                           <span
-                            className={`text-xs font-medium ${
+                            className={`text-xs font-semibold ${
                               stu.status === 'Aktif'
-                                ? 'text-emerald-700'
+                                ? 'text-emerald-900'
                                 : stu.status === 'Cuti'
-                                ? 'text-amber-700'
-                                : 'text-slate-500'
+                                ? 'text-amber-900'
+                                : 'text-slate-800'
                             }`}
                           >
                             {stu.status}
@@ -716,7 +744,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               type="button"
                               onClick={() => setCardStudentId(stu.id)}
                               title="Kartu Anggota & QR Code"
-                              className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                              className="p-1.5 bg-white/75 hover:bg-white text-[#1D4ED8] rounded-md transition-colors cursor-pointer"
                             >
                               <IdCard className="w-4 h-4" />
                             </button>
@@ -724,7 +752,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               type="button"
                               onClick={() => startEditStudent(stu)}
                               title="Edit data siswa"
-                              className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                              className="p-1.5 bg-white/75 hover:bg-white text-slate-800 hover:text-[#1D4ED8] rounded-md transition-colors cursor-pointer"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
@@ -736,7 +764,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Hubungi via WhatsApp"
-                              className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors"
+                              className="p-1.5 bg-white/75 hover:bg-white text-emerald-800 rounded-md transition-colors"
                             >
                               <MessageCircle className="w-4 h-4" />
                             </a>
@@ -748,7 +776,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                 onDeleteStudent(stu.id);
                               }}
                               title="Hapus siswa"
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                              className="p-1.5 bg-white/75 hover:bg-white text-slate-700 hover:text-red-700 rounded-md transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -981,6 +1009,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         <MemberCardModal
           student={cardStudent}
           settings={settings}
+          logoTheme={logoTheme}
           onClose={() => setCardStudentId(null)}
         />
       )}
