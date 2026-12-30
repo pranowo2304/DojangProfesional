@@ -7,7 +7,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from 'recharts';
-import { Sparkles, Save, Plus, ClipboardList } from 'lucide-react';
+import { Sparkles, Save, Plus, ClipboardList, Search, X } from 'lucide-react';
 import {
   AthleteSwot,
   AthleteSwotAIResponse,
@@ -15,7 +15,7 @@ import {
   Student,
   TrainingLog,
 } from '../types/dojang';
-import { getTodayISO } from '../lib/formatters';
+import { getStudentRegistrationNumber, getTodayISO } from '../lib/formatters';
 
 interface AthleteEvalSwotViewProps {
   students: Student[];
@@ -39,8 +39,27 @@ export const AthleteEvalSwotView: React.FC<AthleteEvalSwotViewProps> = ({
   onSaveAthleteSwot,
 }) => {
   const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
-  const effectiveStudentId = selectedStudentId || students[0]?.id || '';
-  const selectedStudent = students.find((s) => s.id === effectiveStudentId) || null;
+  const [athleteSearch, setAthleteSearch] = useState<string>('');
+
+  const filteredStudents = useMemo(() => {
+    const q = athleteSearch.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (s) =>
+        s.fullName.toLowerCase().includes(q) ||
+        getStudentRegistrationNumber(s).toLowerCase().includes(q),
+    );
+  }, [students, athleteSearch]);
+
+  const effectiveStudentId = useMemo(() => {
+    if (filteredStudents.length === 0) return '';
+    if (filteredStudents.some((s) => s.id === selectedStudentId)) {
+      return selectedStudentId;
+    }
+    return filteredStudents[0].id;
+  }, [filteredStudents, selectedStudentId]);
+
+  const selectedStudent = filteredStudents.find((s) => s.id === effectiveStudentId) || null;
 
   // Training Log Form
   const [logDate, setLogDate] = useState(getTodayISO());
@@ -234,21 +253,55 @@ export const AthleteEvalSwotView: React.FC<AthleteEvalSwotViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Athlete Selector Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-          <label className="text-xs font-semibold text-slate-700 whitespace-nowrap">Pilih Atlet:</label>
+      {/* Athlete Selector & Search Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 flex-wrap">
+          <div className="relative flex-1 min-w-[220px] max-w-xs">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              list="athlete-eval-list"
+              value={athleteSearch}
+              onChange={(e) => setAthleteSearch(e.target.value)}
+              placeholder="Cari nama atlet dojang..."
+              aria-label="Cari nama atlet dojang"
+              className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+            />
+            {athleteSearch && (
+              <button
+                type="button"
+                onClick={() => setAthleteSearch('')}
+                aria-label="Hapus pencarian atlet"
+                className="p-1 text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <datalist id="athlete-eval-list">
+              {students.map((s) => (
+                <option key={s.id} value={s.fullName} />
+              ))}
+            </datalist>
+          </div>
+
           <select
             value={effectiveStudentId}
             onChange={(e) => setSelectedStudentId(e.target.value)}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-900 min-w-[240px]"
+            aria-label="Pilih atlet dojang"
+            disabled={filteredStudents.length === 0}
+            className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-900 min-w-[240px] disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:border-blue-600"
           >
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.fullName} — {s.beltRank} ({s.weightClass})
-              </option>
-            ))}
+            {filteredStudents.length === 0 ? (
+              <option value="">Atlet tidak ditemukan</option>
+            ) : (
+              filteredStudents.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.fullName} — {s.beltRank} ({s.weightClass})
+                </option>
+              ))
+            )}
           </select>
+
           {selectedStudent && (
             <span className="text-xs text-slate-500">
               {selectedStudent.category} · {studentLogs.length} catatan latihan · {studentMatches.length} laga
@@ -260,6 +313,23 @@ export const AthleteEvalSwotView: React.FC<AthleteEvalSwotViewProps> = ({
           <span className="text-xs font-medium text-emerald-700">{savedToast}</span>
         )}
       </div>
+
+      {!selectedStudent ? (
+        <div className="bg-white border border-slate-200 rounded-xl py-16 text-center px-6 space-y-2">
+          <ClipboardList className="w-6 h-6 text-slate-300 mx-auto mb-2" />
+          <p className="text-sm font-medium text-slate-700">
+            Tidak ditemukan atlet dojang dengan nama &ldquo;{athleteSearch.trim()}&rdquo;
+          </p>
+          <button
+            type="button"
+            onClick={() => setAthleteSearch('')}
+            className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+          >
+            Reset Pencarian
+          </button>
+        </div>
+      ) : (
+        <>
 
       {/* Top Row: Radar Overview + Add Training Evaluation Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -543,6 +613,8 @@ export const AthleteEvalSwotView: React.FC<AthleteEvalSwotViewProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

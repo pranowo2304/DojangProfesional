@@ -6,6 +6,7 @@ import {
   Plus,
   Radio,
   Save,
+  Search,
   Sparkles,
   Trash2,
   Video,
@@ -20,7 +21,7 @@ import {
   THREAT_LEVELS,
   WEIGHT_CLASSES,
 } from '../types/dojang';
-import { extractYouTubeEmbedUrl } from '../lib/formatters';
+import { extractYouTubeEmbedUrl, getStudentRegistrationNumber } from '../lib/formatters';
 
 interface SportIntelligenceViewProps {
   students: Student[];
@@ -47,6 +48,7 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
   onStartLiveMatchFromRival,
 }) => {
   const [selectedRivalId, setSelectedRivalId] = useState<string>(rivals[0]?.id || '');
+  const [athleteSearch, setAthleteSearch] = useState<string>('');
   const [activeVideoSlot, setActiveVideoSlot] = useState<'primary' | 'secondary'>('primary');
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingRivalId, setEditingRivalId] = useState<string | null>(null);
@@ -68,10 +70,33 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
   const [scoutingNotes, setScoutingNotes] = useState('');
   const [threatLevel, setThreatLevel] = useState<(typeof THREAT_LEVELS)[number]>('Tinggi');
 
-  const effectiveRivalId = selectedRivalId || rivals[0]?.id || '';
+  const studentById = useMemo(() => {
+    const map = new Map<string, Student>();
+    for (const s of students) {
+      map.set(s.id, s);
+    }
+    return map;
+  }, [students]);
+
+  const filteredRivals = useMemo(() => {
+    const q = athleteSearch.trim().toLowerCase();
+    if (!q) return rivals;
+    return rivals.filter((riv) => {
+      const linkedStu = riv.matchedStudentId ? studentById.get(riv.matchedStudentId) : undefined;
+      const linkedName = (linkedStu?.fullName || '').toLowerCase();
+      const matchedName = (riv.matchedStudentName || '').toLowerCase();
+      const regNo = linkedStu ? getStudentRegistrationNumber(linkedStu).toLowerCase() : '';
+      return linkedName.includes(q) || matchedName.includes(q) || regNo.includes(q);
+    });
+  }, [rivals, athleteSearch, studentById]);
+
+  const effectiveRivalId = selectedRivalId || filteredRivals[0]?.id || '';
   const selectedRival = useMemo(
-    () => rivals.find((r) => r.id === effectiveRivalId) || null,
-    [rivals, effectiveRivalId],
+    () =>
+      filteredRivals.find((r) => r.id === effectiveRivalId) ||
+      filteredRivals[0] ||
+      null,
+    [filteredRivals, effectiveRivalId],
   );
 
   const activeYoutubeRaw =
@@ -232,12 +257,35 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Action Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs text-slate-500">
-            Analisis video YouTube lawan, catat kebiasaan teknis, dan susun SWOT taktis menggunakan Gemini AI.
-          </p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            list="sport-intel-athletes"
+            value={athleteSearch}
+            onChange={(e) => setAthleteSearch(e.target.value)}
+            placeholder="Cari nama atlet dojang..."
+            aria-label="Cari rival berdasarkan nama atlet dojang"
+            className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+          />
+          {athleteSearch && (
+            <button
+              type="button"
+              onClick={() => setAthleteSearch('')}
+              aria-label="Hapus pencarian atlet"
+              className="p-1 text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <datalist id="sport-intel-athletes">
+            {students.map((s) => (
+              <option key={s.id} value={s.fullName} />
+            ))}
+          </datalist>
         </div>
+
         <button
           type="button"
           onClick={() => {
@@ -420,12 +468,19 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Rival Directory */}
         <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-sm font-bold text-slate-900">Daftar Rival Terpantau ({rivals.length})</h3>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900">
+              Daftar Rival Terpantau ({filteredRivals.length})
+            </h3>
+            {athleteSearch.trim() && (
+              <span className="text-[11px] text-blue-700 font-medium truncate">
+                Atlet: {athleteSearch.trim()}
+              </span>
+            )}
           </div>
-          {rivals.length > 0 ? (
+          {filteredRivals.length > 0 ? (
             <div className="divide-y divide-slate-100">
-              {rivals.map((riv) => {
+              {filteredRivals.map((riv) => {
                 const isSelected = riv.id === selectedRival?.id;
                 const threatColor =
                   riv.threatLevel === 'Kritis'
@@ -463,8 +518,21 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
               })}
             </div>
           ) : (
-            <div className="py-12 px-5 text-center text-xs text-slate-500">
-              Belum ada rival terdaftar. Klik &ldquo;Tambah Profil Rival&rdquo; untuk memulai scouting.
+            <div className="py-12 px-5 text-center text-xs text-slate-500 space-y-2">
+              <p>
+                {athleteSearch.trim()
+                  ? `Tidak ada rival yang dipasangkan dengan atlet dojang "${athleteSearch.trim()}".`
+                  : 'Belum ada rival terdaftar. Klik "Tambah Profil Rival" untuk memulai scouting.'}
+              </p>
+              {athleteSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setAthleteSearch('')}
+                  className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                >
+                  Reset Pencarian
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -735,9 +803,13 @@ export const SportIntelligenceView: React.FC<SportIntelligenceViewProps> = ({
               </div>
             </>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl py-16 text-center px-6">
+            <div className="bg-white border border-slate-200 rounded-xl py-16 text-center px-6 space-y-2">
               <Crosshair className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm font-medium text-slate-700">Pilih atau tambahkan rival untuk memulai Sport Intelligence</p>
+              <p className="text-sm font-medium text-slate-700">
+                {athleteSearch.trim()
+                  ? `Tidak ada data rival untuk atlet "${athleteSearch.trim()}"`
+                  : 'Pilih atau tambahkan rival untuk memulai Sport Intelligence'}
+              </p>
             </div>
           )}
         </div>

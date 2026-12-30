@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Medal, Pencil, Plus, Trash2, Video, X } from 'lucide-react';
+import { Award, Medal, Pencil, Plus, Search, Trash2, Video, X } from 'lucide-react';
 import {
   ACHIEVEMENT_OPTIONS,
   MatchHistoryRecord,
   Student,
 } from '../types/dojang';
-import { extractYouTubeEmbedUrl, getTodayISO } from '../lib/formatters';
+import {
+  extractYouTubeEmbedUrl,
+  getStudentRegistrationNumber,
+  getTodayISO,
+} from '../lib/formatters';
 
 interface MatchHistoryViewProps {
   students: Student[];
@@ -30,6 +34,7 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   onDeleteMatchHistory,
 }) => {
   const [studentFilter, setStudentFilter] = useState<string>('semua');
+  const [athleteSearch, setAthleteSearch] = useState<string>('');
   const [showForm, setShowForm] = useState(false);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
@@ -50,10 +55,26 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [notes, setNotes] = useState('');
 
+  const studentById = useMemo(() => {
+    const map = new Map<string, Student>();
+    for (const s of students) {
+      map.set(s.id, s);
+    }
+    return map;
+  }, [students]);
+
   const filtered = useMemo(() => {
-    if (studentFilter === 'semua') return matchHistory;
-    return matchHistory.filter((m) => m.studentId === studentFilter);
-  }, [matchHistory, studentFilter]);
+    const q = athleteSearch.trim().toLowerCase();
+    return matchHistory.filter((m) => {
+      if (studentFilter !== 'semua' && m.studentId !== studentFilter) return false;
+      if (!q) return true;
+      const linkedStu = studentById.get(m.studentId);
+      const currentName = (linkedStu?.fullName || m.studentName).toLowerCase();
+      const recordedName = m.studentName.toLowerCase();
+      const regNo = linkedStu ? getStudentRegistrationNumber(linkedStu).toLowerCase() : '';
+      return currentName.includes(q) || recordedName.includes(q) || regNo.includes(q);
+    });
+  }, [matchHistory, studentFilter, athleteSearch, studentById]);
 
   const summary = useMemo(() => {
     const gold = filtered.filter((m) => m.achievement === 'Medali Emas').length;
@@ -65,7 +86,16 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   }, [filtered]);
 
   const athleteLeaderboard = useMemo(() => {
+    const q = athleteSearch.trim().toLowerCase();
     return students
+      .filter((s) => {
+        if (studentFilter !== 'semua' && s.id !== studentFilter) return false;
+        if (!q) return true;
+        return (
+          s.fullName.toLowerCase().includes(q) ||
+          getStudentRegistrationNumber(s).toLowerCase().includes(q)
+        );
+      })
       .map((s) => {
         const list = matchHistory.filter((m) => m.studentId === s.id);
         const wins = list.filter((m) => m.result === 'Menang').length;
@@ -84,7 +114,7 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
       })
       .filter((row) => row.total > 0)
       .sort((a, b) => b.gold - a.gold || b.wins - a.wins);
-  }, [students, matchHistory]);
+  }, [students, matchHistory, studentFilter, athleteSearch]);
 
   const resetForm = () => {
     setEditingHistoryId(null);
@@ -203,13 +233,41 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
       </div>
 
       {/* Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <label className="text-xs font-medium text-slate-600">Filter Atlet:</label>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3 flex-1">
+          <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              list="match-history-athletes"
+              value={athleteSearch}
+              onChange={(e) => setAthleteSearch(e.target.value)}
+              placeholder="Cari nama atlet dojang..."
+              aria-label="Cari nama atlet dojang"
+              className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600"
+            />
+            {athleteSearch && (
+              <button
+                type="button"
+                onClick={() => setAthleteSearch('')}
+                aria-label="Hapus pencarian atlet"
+                className="p-1 text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <datalist id="match-history-athletes">
+              {students.map((s) => (
+                <option key={s.id} value={s.fullName} />
+              ))}
+            </datalist>
+          </div>
+
           <select
             value={studentFilter}
             onChange={(e) => setStudentFilter(e.target.value)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm"
+            aria-label="Pilih atlet dojang"
+            className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-blue-600"
           >
             <option value="semua">Semua Atlet Dojang</option>
             {students.map((s) => (
@@ -231,7 +289,7 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
               setShowForm(true);
             }
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           {showForm ? 'Tutup Form' : 'Catat Riwayat Tanding & Prestasi'}
@@ -535,8 +593,24 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
               })}
             </div>
           ) : (
-            <div className="py-12 text-center text-sm text-slate-500">
-              Belum ada riwayat pertandingan tercatat.
+            <div className="py-12 px-6 text-center text-sm text-slate-500 space-y-2">
+              <p>
+                {athleteSearch.trim() || studentFilter !== 'semua'
+                  ? 'Tidak ada riwayat pertandingan untuk filter atlet dojang tersebut.'
+                  : 'Belum ada riwayat pertandingan tercatat.'}
+              </p>
+              {(athleteSearch.trim() || studentFilter !== 'semua') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAthleteSearch('');
+                    setStudentFilter('semua');
+                  }}
+                  className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
+                >
+                  Reset Filter Atlet
+                </button>
+              )}
             </div>
           )}
         </div>
