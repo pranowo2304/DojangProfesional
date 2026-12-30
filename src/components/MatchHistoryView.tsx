@@ -499,98 +499,123 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
 
       {/* Main Split: History Table + Per-Athlete Achievement Summary */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
+        <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900">
               Riwayat Tanding Atlet ({filtered.length})
             </h3>
           </div>
           {filtered.length > 0 ? (
-            <div className="divide-y divide-slate-100">
-              {filtered.map((m) => {
-                const embed = extractYouTubeEmbedUrl(m.youtubeUrl);
-                return (
-                  <div key={m.id} className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="font-mono tabular-nums">{m.date}</span>
-                        <span>·</span>
-                        <span className="font-semibold text-slate-900">{m.studentName}</span>
-                        {m.division && (
-                          <>
-                            <span>·</span>
-                            <span>{m.division}</span>
-                          </>
-                        )}
-                      </div>
-                      <h4 className="text-sm font-bold text-slate-900">{m.tournamentName}</h4>
-                      <p className="text-xs text-slate-600">
-                        Lawan: <span className="font-medium text-slate-800">{m.opponentName}</span>
-                        {m.opponentClub ? ` (${m.opponentClub})` : ''} · Skor:{' '}
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
-                          {m.scoreSummary}
-                        </span>
-                      </p>
-                      {m.notes && <p className="text-xs text-slate-500 pt-1">{m.notes}</p>}
-                    </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#1E3A8A] text-white text-xs font-semibold tracking-wide">
+                    <th className="py-3.5 px-4 whitespace-nowrap">Tanggal &amp; Atlet</th>
+                    <th className="py-3.5 px-4">Kejuaraan &amp; Lawan</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Skor</th>
+                    <th className="py-3.5 px-4 whitespace-nowrap">Pencapaian</th>
+                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/80 text-sm">
+                  {filtered.map((m, idx) => {
+                    const embed = extractYouTubeEmbedUrl(m.youtubeUrl);
+                    const isBlueRow = idx % 2 === 0;
+                    const rowBgClass = isBlueRow
+                      ? 'bg-[#DBEAFE] hover:bg-[#BFDBFE]'
+                      : 'bg-slate-200 hover:bg-slate-300/90';
 
-                    <div className="flex sm:flex-col items-end justify-between gap-2 shrink-0">
-                      <div className="text-right">
-                        <p
-                          className={`text-xs font-bold ${
-                            m.achievement === 'Medali Emas'
-                              ? 'text-amber-600'
-                              : m.achievement === 'Medali Perak'
-                              ? 'text-slate-600'
-                              : m.achievement === 'Medali Perunggu'
-                              ? 'text-orange-700'
-                              : 'text-slate-500'
-                          }`}
-                        >
-                          {m.achievement}
-                        </p>
-                        <p
-                          className={`text-xs font-medium mt-0.5 ${
-                            m.result === 'Menang' ? 'text-emerald-700' : 'text-red-700'
-                          }`}
-                        >
-                          {m.result}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {embed && (
-                          <button
-                            type="button"
-                            onClick={() => setVideoPreviewUrl(embed)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-md cursor-pointer"
+                    return (
+                      <tr key={m.id} className={`transition-colors ${rowBgClass}`}>
+                        <td className="py-3.5 px-4 align-top">
+                          <p className="font-semibold text-slate-950">{m.studentName}</p>
+                          <p className="font-mono tabular-nums text-xs text-slate-800 mt-0.5">
+                            {m.date}
+                          </p>
+                          {m.division && (
+                            <p
+                              className={`text-xs font-medium mt-0.5 ${
+                                isBlueRow ? 'text-[#1E3A8A]' : 'text-slate-700'
+                              }`}
+                            >
+                              {m.division}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 align-top">
+                          <p className="text-sm font-bold text-slate-950">{m.tournamentName}</p>
+                          <p className="text-xs text-slate-800 mt-0.5">
+                            Lawan: <span className="font-semibold text-slate-950">{m.opponentName}</span>
+                            {m.opponentClub ? ` (${m.opponentClub})` : ''}
+                          </p>
+                          {m.notes && (
+                            <p className="text-xs text-slate-700 mt-1 leading-relaxed">{m.notes}</p>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                          <span className="font-mono tabular-nums text-xs font-bold text-slate-950">
+                            {m.scoreSummary}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                          <p
+                            className={`text-xs font-bold ${
+                              m.achievement === 'Medali Emas'
+                                ? 'text-amber-900'
+                                : m.achievement === 'Medali Perak'
+                                ? 'text-slate-800'
+                                : m.achievement === 'Medali Perunggu'
+                                ? 'text-orange-900'
+                                : 'text-slate-700'
+                            }`}
                           >
-                            <Video className="w-3.5 h-3.5 text-red-600" />
-                            Video
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => startEditHistory(m)}
-                          className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-md cursor-pointer"
-                          aria-label="Edit riwayat"
-                          title="Edit riwayat tanding"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMatchHistory(m.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
-                          aria-label="Hapus riwayat"
-                          title="Hapus riwayat tanding"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                            {m.achievement}
+                          </p>
+                          <p
+                            className={`text-xs font-semibold mt-0.5 ${
+                              m.result === 'Menang' ? 'text-emerald-900' : 'text-red-800'
+                            }`}
+                          >
+                            {m.result}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {embed && (
+                              <button
+                                type="button"
+                                onClick={() => setVideoPreviewUrl(embed)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/85 hover:bg-white text-slate-900 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+                              >
+                                <Video className="w-3.5 h-3.5 text-red-600" />
+                                Video
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEditHistory(m)}
+                              className="p-1.5 bg-white/80 hover:bg-white text-slate-800 hover:text-[#1E3A8A] rounded-md transition-colors cursor-pointer"
+                              aria-label="Edit riwayat"
+                              title="Edit riwayat tanding"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteMatchHistory(m.id)}
+                              className="p-1.5 bg-white/80 hover:bg-white text-slate-700 hover:text-red-700 rounded-md transition-colors cursor-pointer"
+                              aria-label="Hapus riwayat"
+                              title="Hapus riwayat tanding"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="py-12 px-6 text-center text-sm text-slate-500 space-y-2">
@@ -616,31 +641,59 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
         </div>
 
         {/* Per-Athlete Medal Leaderboard */}
-        <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <Award className="w-4 h-4 text-amber-600" />
             <h3 className="text-sm font-bold text-slate-900">Pencapaian per Atlet</h3>
           </div>
           {athleteLeaderboard.length > 0 ? (
-            <div className="divide-y divide-slate-100">
-              {athleteLeaderboard.map((row) => (
-                <div key={row.student.id} className="px-5 py-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900">{row.student.fullName}</p>
-                    <span className="font-mono tabular-nums text-xs font-semibold text-blue-700">
-                      {row.wins}M - {row.losses}K
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{row.student.weightClass}</p>
-                  <div className="flex items-center gap-3 mt-2 text-xs font-mono tabular-nums text-slate-700">
-                    <span className="text-amber-600 font-semibold">Emas: {row.gold}</span>
-                    <span>·</span>
-                    <span>Perak: {row.silver}</span>
-                    <span>·</span>
-                    <span className="text-orange-700">Perunggu: {row.bronze}</span>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#1E3A8A] text-white text-xs font-semibold tracking-wide">
+                    <th className="py-3.5 px-4">Atlet</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Rekor</th>
+                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Medali</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/80 text-xs">
+                  {athleteLeaderboard.map((row, idx) => {
+                    const isBlueRow = idx % 2 === 0;
+                    const rowBgClass = isBlueRow
+                      ? 'bg-[#DBEAFE] hover:bg-[#BFDBFE]'
+                      : 'bg-slate-200 hover:bg-slate-300/90';
+
+                    return (
+                      <tr key={row.student.id} className={`transition-colors ${rowBgClass}`}>
+                        <td className="py-3 px-4">
+                          <p className="text-sm font-semibold text-slate-950">
+                            {row.student.fullName}
+                          </p>
+                          <p className="text-xs text-slate-800 mt-0.5">{row.student.weightClass}</p>
+                        </td>
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <span
+                            className={`font-mono tabular-nums text-xs font-bold ${
+                              isBlueRow ? 'text-[#1E3A8A]' : 'text-slate-900'
+                            }`}
+                          >
+                            {row.wins}M - {row.losses}K
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap font-mono tabular-nums">
+                          <div className="space-y-0.5">
+                            <p className="text-amber-900 font-bold">Emas: {row.gold}</p>
+                            <p className="text-slate-800 font-medium">
+                              Prk: {row.silver} · Prg:{' '}
+                              <span className="text-orange-900 font-semibold">{row.bronze}</span>
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="py-10 text-center px-5 text-xs text-slate-500">
