@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "DojangSettings": {
+      "title": "DojangSettings",
+      "description": "Configuration and metadata for a Taekwondo dojang owned by a verified admin user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dojangName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "headCoach": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "defaultMonthlyFee": { "type": "number" },
+        "sampleSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dojangName", "headCoach", "defaultMonthlyFee", "sampleSeeded", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Registered Taekwondo student/athlete profile with belt level, division, and WhatsApp contact.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["Laki-laki", "Perempuan"] },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "whatsapp": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "beltRank": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["Kyorugi Prestasi", "Poomsae Prestasi", "Reguler Remaja", "Reguler Anak"] },
+        "weightClass": { "type": "string", "maxLength": 40 },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "monthlyFee": { "type": "number" },
+        "status": { "type": "string", "enum": ["Aktif", "Cuti", "Non-Aktif"] },
+        "joinDate": { "type": "string", "maxLength": 20 },
+        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fullName", "gender", "whatsapp", "beltRank", "category", "weightClass", "monthlyFee", "status", "joinDate", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Monthly tuition fee (iuran) invoice and payment status for a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "monthKey": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["belum_lunas", "menunggak", "lunas"] },
+        "paidAt": { "type": "string", "maxLength": 30 },
+        "method": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentName", "monthKey", "amount", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Financial ledger record for dojang income (iuran, registration, grading) and expenses.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["pemasukan", "pengeluaran"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "category", "description", "amount", "date", "createdAt", "updatedAt"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Weekly Taekwondo training schedule slot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayOfWeek": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"] },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "sessionName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "coachName": { "type": "string", "maxLength": 100 },
+        "matArea": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dayOfWeek", "startTime", "endTime", "sessionName", "category", "coachName", "active", "createdAt", "updatedAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record per student and training session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "scheduleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionName": { "type": "string", "maxLength": 120 },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Hadir", "Izin", "Sakit", "Alpha"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "scheduleId", "sessionName", "studentId", "studentName", "status", "createdAt", "updatedAt"]
+    },
+    "TrainingMaterial": {
+      "title": "TrainingMaterial",
+      "description": "Daily Taekwondo training curriculum, drills, and objectives created by coaches.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "focus": { "type": "string", "enum": ["Kyorugi Taktik", "Poomsae Presisi", "Fisik & Stamina", "Kecepatan & Footwork", "Fleksibilitas & Pemulihan"] },
+        "targetCategory": { "type": "string", "maxLength": 60 },
+        "coachName": { "type": "string", "maxLength": 100 },
+        "durationMinutes": { "type": "number" },
+        "drills": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "title", "focus", "targetCategory", "coachName", "durationMinutes", "drills", "createdAt", "updatedAt"]
+    },
+    "TrainingLog": {
+      "title": "TrainingLog",
+      "description": "Individual athlete performance evaluation log from a training session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "sessionTitle": { "type": "string", "maxLength": 160 },
+        "techniqueScore": { "type": "number" },
+        "staminaScore": { "type": "number" },
+        "speedScore": { "type": "number" },
+        "disciplineScore": { "type": "number" },
+        "coachNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentName", "date", "sessionTitle", "techniqueScore", "staminaScore", "speedScore", "disciplineScore", "createdAt", "updatedAt"]
+    },
+    "AthleteSwot": {
+      "title": "AthleteSwot",
+      "description": "SWOT analysis (Strengths, Weaknesses, Opportunities, Threats) for a dojang athlete.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "strengths": { "type": "array" },
+        "weaknesses": { "type": "array" },
+        "opportunities": { "type": "array" },
+        "threats": { "type": "array" },
+        "actionPlan": { "type": "string", "maxLength": 1500 },
+        "source": { "type": "string", "enum": ["manual", "gemini_ai"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentName", "strengths", "weaknesses", "opportunities", "threats", "source", "createdAt", "updatedAt"]
+    },
+    "Rival": {
+      "title": "Rival",
+      "description": "Opponent/rival Taekwondo athlete profile with embedded YouTube scouting videos and Gemini AI SWOT analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clubOrRegion": { "type": "string", "maxLength": 120 },
+        "weightClass": { "type": "string", "maxLength": 40 },
+        "stance": { "type": "string", "enum": ["Orthodox (Kiri Depan)", "Southpaw (Kanan Depan)", "Switch-Stance"] },
+        "fightingStyle": { "type": "string", "maxLength": 120 },
+        "matchedStudentId": { "type": "string", "maxLength": 128 },
+        "matchedStudentName": { "type": "string", "maxLength": 120 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "secondaryYoutubeUrl": { "type": "string", "maxLength": 300 },
+        "scoutingNotes": { "type": "string", "maxLength": 2000 },
+        "threatLevel": { "type": "string", "enum": ["Rendah", "Sedang", "Tinggi", "Kritis"] },
+        "aiSwotStrengths": { "type": "array" },
+        "aiSwotWeaknesses": { "type": "array" },
+        "aiSwotOpportunities": { "type": "array" },
+        "aiSwotThreats": { "type": "array" },
+        "aiGameplan": { "type": "string", "maxLength": 2500 },
+        "aiRecommendedDrills": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "clubOrRegion", "weightClass", "stance", "fightingStyle", "threatLevel", "createdAt", "updatedAt"]
+    },
+    "LiveMatch": {
+      "title": "LiveMatch",
+      "description": "Real-time Kyorugi match performance tracker synchronized via Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tournamentName": { "type": "string", "maxLength": 160 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "chungName": { "type": "string", "maxLength": 120 },
+        "hongName": { "type": "string", "maxLength": 120 },
+        "weightClass": { "type": "string", "maxLength": 40 },
+        "round": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "finished"] },
+        "chungScore": { "type": "number" },
+        "hongScore": { "type": "number" },
+        "chungGamJeom": { "type": "number" },
+        "hongGamJeom": { "type": "number" },
+        "chungHeadKicks": { "type": "number" },
+        "hongHeadKicks": { "type": "number" },
+        "chungBodyKicks": { "type": "number" },
+        "hongBodyKicks": { "type": "number" },
+        "chungPunches": { "type": "number" },
+        "hongPunches": { "type": "number" },
+        "chungAttempts": { "type": "number" },
+        "hongAttempts": { "type": "number" },
+        "chungRoundsWon": { "type": "number" },
+        "hongRoundsWon": { "type": "number" },
+        "eventLog": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tournamentName", "chungName", "hongName", "round", "status", "chungScore", "hongScore", "createdAt", "updatedAt"]
+    },
+    "MatchHistory": {
+      "title": "MatchHistory",
+      "description": "Historical competition bout records and medal achievements per dojang athlete.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "tournamentName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 120 },
+        "division": { "type": "string", "maxLength": 60 },
+        "opponentName": { "type": "string", "maxLength": 120 },
+        "opponentClub": { "type": "string", "maxLength": 120 },
+        "scoreSummary": { "type": "string", "maxLength": 40 },
+        "result": { "type": "string", "enum": ["Menang", "Kalah"] },
+        "achievement": { "type": "string", "enum": ["Medali Emas", "Medali Perak", "Medali Perunggu", "Finalis", "Partisipasi"] },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentName", "tournamentName", "date", "opponentName", "scoreSummary", "result", "achievement", "createdAt", "updatedAt"]
+    },
+    "WhatsAppLog": {
+      "title": "WhatsAppLog",
+      "description": "Audit log of WhatsApp reminder notifications dispatched for tuition dues or training schedules.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "enum": ["Pengingat Iuran", "Pengingat Jadwal", "Info Kejuaraan"] },
+        "messagePreview": { "type": "string", "maxLength": 1000 },
+        "sentDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "recipientName", "phone", "category", "messagePreview", "sentDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/dojangSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/DojangSettings" },
+      "description": "Per-owner dojang profile and seed sentinel document."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Registered Taekwondo students and athletes."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Monthly tuition fee records per student."
+    },
+    "/financeTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Dojang income and expense financial ledger."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Weekly Taekwondo class training schedules."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Daily attendance logs per student and session."
+    },
+    "/trainingMaterials/{materialId}": {
+      "schema": { "$ref": "#/entities/TrainingMaterial" },
+      "description": "Daily coaching curriculum and drill plans."
+    },
+    "/trainingLogs/{logId}": {
+      "schema": { "$ref": "#/entities/TrainingLog" },
+      "description": "Individual athlete training evaluations and scores."
+    },
+    "/athleteSwots/{swotId}": {
+      "schema": { "$ref": "#/entities/AthleteSwot" },
+      "description": "SWOT analyses for dojang athletes."
+    },
+    "/rivals/{rivalId}": {
+      "schema": { "$ref": "#/entities/Rival" },
+      "description": "Sport Intelligence rival athlete profiles, YouTube videos, and Gemini AI SWOT reports."
+    },
+    "/liveMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/LiveMatch" },
+      "description": "Real-time Kyorugi match scoring and performance statistics."
+    },
+    "/matchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/MatchHistory" },
+      "description": "Competition match history and medal achievements per athlete."
+    },
+    "/whatsappLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WhatsAppLog" },
+      "description": "History of WhatsApp reminder notifications sent to students/parents."
+    }
+  }
+}

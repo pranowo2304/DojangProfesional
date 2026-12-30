@@ -1,0 +1,8 @@
+{
+  "name": "DojangKoryo — Sistem Manajemen Dojang Taekwondo & Sport Intelligence",
+  "description": "Platform terpadu manajemen dojang Taekwondo: registrasi siswa, iuran & laporan keuangan, jadwal & absensi, materi latihan harian, catatan & SWOT atlet, notifikasi WhatsApp, serta Sport Intelligence rival dengan analisa SWOT Gemini AI dan statistik pertandingan real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

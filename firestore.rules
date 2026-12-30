@@ -1,0 +1,543 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'dkmalbiladtv@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwnerUid(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStringBounded(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 300));
+    }
+
+    function isOptionalBoundedStringList(data, field, maxItems) {
+      return !(field in data) || isBoundedStringList(data[field], maxItems);
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || isValidNumber(data[field], minVal, maxVal);
+    }
+
+    function hasValidCreateTimestamps(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function hasValidUpdateTimestamps(data) {
+      return data.createdAt == existing().createdAt && data.updatedAt == request.time;
+    }
+
+    function studentBelongsToOwner(studentId, ownerUid) {
+      return isValidId(studentId)
+        && existsAfter(/databases/$(database)/documents/students/$(studentId))
+        && getAfter(/databases/$(database)/documents/students/$(studentId)).data.ownerId == ownerUid;
+    }
+
+    function scheduleBelongsToOwner(scheduleId, ownerUid) {
+      return isValidId(scheduleId)
+        && existsAfter(/databases/$(database)/documents/schedules/$(scheduleId))
+        && getAfter(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == ownerUid;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidDojangSettings(data) {
+      return data.keys().hasAll(['ownerId', 'dojangName', 'headCoach', 'defaultMonthlyFee', 'sampleSeeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dojangName', 'headCoach', 'city', 'defaultMonthlyFee', 'sampleSeeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.dojangName, 2, 120)
+        && isStringBounded(data.headCoach, 2, 100)
+        && isOptionalStringBounded(data, 'city', 100)
+        && isValidNumber(data.defaultMonthlyFee, 0, 100000000)
+        && data.sampleSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'gender', 'whatsapp', 'beltRank', 'category', 'weightClass', 'monthlyFee', 'status', 'joinDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.fullName, 2, 120)
+        && data.gender in ['Laki-laki', 'Perempuan']
+        && isOptionalStringBounded(data, 'birthDate', 20)
+        && isStringBounded(data.whatsapp, 8, 24)
+        && isOptionalStringBounded(data, 'guardianName', 120)
+        && isStringBounded(data.beltRank, 2, 60)
+        && data.category in ['Kyorugi Prestasi', 'Poomsae Prestasi', 'Reguler Remaja', 'Reguler Anak']
+        && isStringBounded(data.weightClass, 1, 40)
+        && isOptionalNumber(data, 'weightKg', 0, 250)
+        && isOptionalNumber(data, 'heightCm', 0, 250)
+        && isValidNumber(data.monthlyFee, 0, 100000000)
+        && data.status in ['Aktif', 'Cuti', 'Non-Aktif']
+        && isStringBounded(data.joinDate, 4, 20)
+        && isOptionalStringBounded(data, 'avatarUrl', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'monthKey', 'amount', 'dueDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'monthKey', 'amount', 'dueDate', 'status', 'paidAt', 'method', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && isStringBounded(data.monthKey, 4, 20)
+        && isValidNumber(data.amount, 0, 100000000)
+        && isStringBounded(data.dueDate, 4, 20)
+        && data.status in ['belum_lunas', 'menunggak', 'lunas']
+        && isOptionalStringBounded(data, 'paidAt', 30)
+        && isOptionalStringBounded(data, 'method', 40)
+        && isOptionalStringBounded(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceTransaction(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'category', 'description', 'amount', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'category', 'description', 'amount', 'date', 'paymentId', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.type in ['pemasukan', 'pengeluaran']
+        && isStringBounded(data.category, 2, 60)
+        && isStringBounded(data.description, 2, 240)
+        && isValidNumber(data.amount, 0, 500000000)
+        && isStringBounded(data.date, 4, 20)
+        && isOptionalStringBounded(data, 'paymentId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['ownerId', 'dayOfWeek', 'startTime', 'endTime', 'sessionName', 'category', 'coachName', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dayOfWeek', 'startTime', 'endTime', 'sessionName', 'category', 'coachName', 'matArea', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.dayOfWeek in ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+        && isStringBounded(data.startTime, 4, 10)
+        && isStringBounded(data.endTime, 4, 10)
+        && isStringBounded(data.sessionName, 2, 120)
+        && isStringBounded(data.category, 2, 60)
+        && isStringBounded(data.coachName, 2, 100)
+        && isOptionalStringBounded(data, 'matArea', 60)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'scheduleId', 'sessionName', 'studentId', 'studentName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'scheduleId', 'sessionName', 'studentId', 'studentName', 'status', 'note', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.date, 4, 20)
+        && isValidId(data.scheduleId)
+        && isStringBounded(data.sessionName, 2, 120)
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && data.status in ['Hadir', 'Izin', 'Sakit', 'Alpha']
+        && isOptionalStringBounded(data, 'note', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingMaterial(data) {
+      return data.keys().hasAll(['ownerId', 'date', 'title', 'focus', 'targetCategory', 'coachName', 'durationMinutes', 'drills', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'title', 'focus', 'targetCategory', 'coachName', 'durationMinutes', 'drills', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.date, 4, 20)
+        && isStringBounded(data.title, 2, 160)
+        && data.focus in ['Kyorugi Taktik', 'Poomsae Presisi', 'Fisik & Stamina', 'Kecepatan & Footwork', 'Fleksibilitas & Pemulihan']
+        && isStringBounded(data.targetCategory, 2, 60)
+        && isStringBounded(data.coachName, 2, 100)
+        && isValidNumber(data.durationMinutes, 5, 600)
+        && isBoundedStringList(data.drills, 20)
+        && isOptionalStringBounded(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingLog(data) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'date', 'sessionTitle', 'techniqueScore', 'staminaScore', 'speedScore', 'disciplineScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'date', 'sessionTitle', 'techniqueScore', 'staminaScore', 'speedScore', 'disciplineScore', 'coachNotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && isStringBounded(data.date, 4, 20)
+        && isStringBounded(data.sessionTitle, 2, 160)
+        && isValidNumber(data.techniqueScore, 0, 100)
+        && isValidNumber(data.staminaScore, 0, 100)
+        && isValidNumber(data.speedScore, 0, 100)
+        && isValidNumber(data.disciplineScore, 0, 100)
+        && isOptionalStringBounded(data, 'coachNotes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAthleteSwot(data) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'strengths', 'weaknesses', 'opportunities', 'threats', 'source', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'strengths', 'weaknesses', 'opportunities', 'threats', 'actionPlan', 'source', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && isBoundedStringList(data.strengths, 12)
+        && isBoundedStringList(data.weaknesses, 12)
+        && isBoundedStringList(data.opportunities, 12)
+        && isBoundedStringList(data.threats, 12)
+        && isOptionalStringBounded(data, 'actionPlan', 1500)
+        && data.source in ['manual', 'gemini_ai']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRival(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'clubOrRegion', 'weightClass', 'stance', 'fightingStyle', 'threatLevel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'clubOrRegion', 'weightClass', 'stance', 'fightingStyle', 'matchedStudentId', 'matchedStudentName', 'youtubeUrl', 'secondaryYoutubeUrl', 'scoutingNotes', 'threatLevel', 'aiSwotStrengths', 'aiSwotWeaknesses', 'aiSwotOpportunities', 'aiSwotThreats', 'aiGameplan', 'aiRecommendedDrills', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 2, 120)
+        && isStringBounded(data.clubOrRegion, 1, 120)
+        && isStringBounded(data.weightClass, 1, 40)
+        && data.stance in ['Orthodox (Kiri Depan)', 'Southpaw (Kanan Depan)', 'Switch-Stance']
+        && isStringBounded(data.fightingStyle, 2, 120)
+        && isOptionalStringBounded(data, 'matchedStudentId', 128)
+        && isOptionalStringBounded(data, 'matchedStudentName', 120)
+        && isOptionalStringBounded(data, 'youtubeUrl', 300)
+        && isOptionalStringBounded(data, 'secondaryYoutubeUrl', 300)
+        && isOptionalStringBounded(data, 'scoutingNotes', 2000)
+        && data.threatLevel in ['Rendah', 'Sedang', 'Tinggi', 'Kritis']
+        && isOptionalBoundedStringList(data, 'aiSwotStrengths', 12)
+        && isOptionalBoundedStringList(data, 'aiSwotWeaknesses', 12)
+        && isOptionalBoundedStringList(data, 'aiSwotOpportunities', 12)
+        && isOptionalBoundedStringList(data, 'aiSwotThreats', 12)
+        && isOptionalStringBounded(data, 'aiGameplan', 2500)
+        && isOptionalBoundedStringList(data, 'aiRecommendedDrills', 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveMatch(data) {
+      return data.keys().hasAll(['ownerId', 'tournamentName', 'chungName', 'hongName', 'round', 'status', 'chungScore', 'hongScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'tournamentName', 'studentId', 'chungName', 'hongName', 'weightClass', 'round', 'status', 'chungScore', 'hongScore', 'chungGamJeom', 'hongGamJeom', 'chungHeadKicks', 'hongHeadKicks', 'chungBodyKicks', 'hongBodyKicks', 'chungPunches', 'hongPunches', 'chungAttempts', 'hongAttempts', 'chungRoundsWon', 'hongRoundsWon', 'eventLog', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.tournamentName, 2, 160)
+        && isOptionalStringBounded(data, 'studentId', 128)
+        && isStringBounded(data.chungName, 2, 120)
+        && isStringBounded(data.hongName, 2, 120)
+        && isOptionalStringBounded(data, 'weightClass', 40)
+        && isValidNumber(data.round, 1, 5)
+        && data.status in ['active', 'paused', 'finished']
+        && isValidNumber(data.chungScore, 0, 200)
+        && isValidNumber(data.hongScore, 0, 200)
+        && isOptionalNumber(data, 'chungGamJeom', 0, 20)
+        && isOptionalNumber(data, 'hongGamJeom', 0, 20)
+        && isOptionalNumber(data, 'chungHeadKicks', 0, 100)
+        && isOptionalNumber(data, 'hongHeadKicks', 0, 100)
+        && isOptionalNumber(data, 'chungBodyKicks', 0, 100)
+        && isOptionalNumber(data, 'hongBodyKicks', 0, 100)
+        && isOptionalNumber(data, 'chungPunches', 0, 100)
+        && isOptionalNumber(data, 'hongPunches', 0, 100)
+        && isOptionalNumber(data, 'chungAttempts', 0, 500)
+        && isOptionalNumber(data, 'hongAttempts', 0, 500)
+        && isOptionalNumber(data, 'chungRoundsWon', 0, 3)
+        && isOptionalNumber(data, 'hongRoundsWon', 0, 3)
+        && isOptionalBoundedStringList(data, 'eventLog', 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchHistory(data) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'tournamentName', 'date', 'opponentName', 'scoreSummary', 'result', 'achievement', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'tournamentName', 'date', 'location', 'division', 'opponentName', 'opponentClub', 'scoreSummary', 'result', 'achievement', 'youtubeUrl', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && isStringBounded(data.tournamentName, 2, 160)
+        && isStringBounded(data.date, 4, 20)
+        && isOptionalStringBounded(data, 'location', 120)
+        && isOptionalStringBounded(data, 'division', 60)
+        && isStringBounded(data.opponentName, 2, 120)
+        && isOptionalStringBounded(data, 'opponentClub', 120)
+        && isStringBounded(data.scoreSummary, 1, 40)
+        && data.result in ['Menang', 'Kalah']
+        && data.achievement in ['Medali Emas', 'Medali Perak', 'Medali Perunggu', 'Finalis', 'Partisipasi']
+        && isOptionalStringBounded(data, 'youtubeUrl', 300)
+        && isOptionalStringBounded(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWhatsAppLog(data) {
+      return data.keys().hasAll(['ownerId', 'recipientName', 'phone', 'category', 'messagePreview', 'sentDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'recipientName', 'phone', 'category', 'messagePreview', 'sentDate', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.recipientName, 2, 120)
+        && isStringBounded(data.phone, 8, 24)
+        && data.category in ['Pengingat Iuran', 'Pengingat Jadwal', 'Info Kejuaraan']
+        && isStringBounded(data.messagePreview, 2, 1000)
+        && isStringBounded(data.sentDate, 4, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /dojangSettings/{settingId} {
+      allow get: if isVerified() && isValidId(settingId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(settingId) && settingId == request.auth.uid
+        && isValidDojangSettings(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(settingId)
+        && isValidDojangSettings(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['dojangName', 'headCoach', 'city', 'defaultMonthlyFee', 'sampleSeeded', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /students/{studentId} {
+      allow get: if isVerified() && isValidId(studentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(studentId)
+        && isValidStudent(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(studentId)
+        && isValidStudent(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'gender', 'birthDate', 'whatsapp', 'guardianName', 'beltRank', 'category', 'weightClass', 'weightKg', 'heightCm', 'monthlyFee', 'status', 'joinDate', 'avatarUrl', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(studentId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isVerified() && isValidId(paymentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(paymentId)
+        && isValidPayment(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid);
+      allow update: if isVerified() && isValidId(paymentId)
+        && isValidPayment(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && existing().status != 'lunas' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'method', 'notes', 'amount', 'dueDate', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(paymentId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /financeTransactions/{txId} {
+      allow get: if isVerified() && isValidId(txId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(txId)
+        && isValidFinanceTransaction(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(txId)
+        && isValidFinanceTransaction(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'description', 'amount', 'date', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(txId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /schedules/{scheduleId} {
+      allow get: if isVerified() && isValidId(scheduleId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(scheduleId)
+        && isValidSchedule(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(scheduleId)
+        && isValidSchedule(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'startTime', 'endTime', 'sessionName', 'category', 'coachName', 'matArea', 'active', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(scheduleId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isVerified() && isValidId(attendanceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(attendanceId)
+        && isValidAttendance(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid)
+        && scheduleBelongsToOwner(incoming().scheduleId, request.auth.uid);
+      allow update: if isVerified() && isValidId(attendanceId)
+        && isValidAttendance(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(attendanceId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /trainingMaterials/{materialId} {
+      allow get: if isVerified() && isValidId(materialId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(materialId)
+        && isValidTrainingMaterial(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(materialId)
+        && isValidTrainingMaterial(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'title', 'focus', 'targetCategory', 'coachName', 'durationMinutes', 'drills', 'notes', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(materialId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /trainingLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(logId)
+        && isValidTrainingLog(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid);
+      allow update: if isVerified() && isValidId(logId)
+        && isValidTrainingLog(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'sessionTitle', 'techniqueScore', 'staminaScore', 'speedScore', 'disciplineScore', 'coachNotes', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(logId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /athleteSwots/{swotId} {
+      allow get: if isVerified() && isValidId(swotId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(swotId)
+        && isValidAthleteSwot(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid);
+      allow update: if isVerified() && isValidId(swotId)
+        && isValidAthleteSwot(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['strengths', 'weaknesses', 'opportunities', 'threats', 'actionPlan', 'source', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(swotId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /rivals/{rivalId} {
+      allow get: if isVerified() && isValidId(rivalId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(rivalId)
+        && isValidRival(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(rivalId)
+        && isValidRival(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'clubOrRegion', 'weightClass', 'stance', 'fightingStyle', 'matchedStudentId', 'matchedStudentName', 'youtubeUrl', 'secondaryYoutubeUrl', 'scoutingNotes', 'threatLevel', 'aiSwotStrengths', 'aiSwotWeaknesses', 'aiSwotOpportunities', 'aiSwotThreats', 'aiGameplan', 'aiRecommendedDrills', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(rivalId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /liveMatches/{matchId} {
+      allow get: if isVerified() && isValidId(matchId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(matchId)
+        && isValidLiveMatch(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if isVerified() && isValidId(matchId)
+        && isValidLiveMatch(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && existing().status != 'finished' && incoming().diff(existing()).affectedKeys().hasOnly(['round', 'status', 'chungScore', 'hongScore', 'chungGamJeom', 'hongGamJeom', 'chungHeadKicks', 'hongHeadKicks', 'chungBodyKicks', 'hongBodyKicks', 'chungPunches', 'hongPunches', 'chungAttempts', 'hongAttempts', 'chungRoundsWon', 'hongRoundsWon', 'eventLog', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(matchId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /matchHistory/{historyId} {
+      allow get: if isVerified() && isValidId(historyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(historyId)
+        && isValidMatchHistory(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid);
+      allow update: if isVerified() && isValidId(historyId)
+        && isValidMatchHistory(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['tournamentName', 'date', 'location', 'division', 'opponentName', 'opponentClub', 'scoreSummary', 'result', 'achievement', 'youtubeUrl', 'notes', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(historyId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /whatsappLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(logId)
+        && isValidWhatsAppLog(incoming()) && hasValidCreateTimestamps(incoming());
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(logId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+  }
+}
