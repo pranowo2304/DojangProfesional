@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarCheck,
   Crosshair,
+  Dumbbell,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -23,6 +24,7 @@ import { FinanceView } from './components/FinanceView';
 import { ScheduleAttendanceView } from './components/ScheduleAttendanceView';
 import { TrainingMaterialsView } from './components/TrainingMaterialsView';
 import { AthleteEvalSwotView } from './components/AthleteEvalSwotView';
+import { PhysicalTestView } from './components/PhysicalTestView';
 import { SportIntelligenceView } from './components/SportIntelligenceView';
 import { LiveMatchTrackerView } from './components/LiveMatchTrackerView';
 import { MatchHistoryView } from './components/MatchHistoryView';
@@ -55,6 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'schedule', label: 'Jadwal & Absensi', group: 'Operasional Dojang', icon: CalendarCheck },
   { id: 'materials', label: 'Materi Latihan Harian', group: 'Pembinaan Atlet', icon: BookOpen },
   { id: 'athlete_eval', label: 'Hasil Latihan & SWOT', group: 'Pembinaan Atlet', icon: Activity },
+  { id: 'physical_test', label: 'Tes Fisik Atlet', group: 'Pembinaan Atlet', icon: Dumbbell },
   { id: 'match_history', label: 'Riwayat Tanding & Medali', group: 'Pembinaan Atlet', icon: Trophy },
   { id: 'sport_intel', label: 'Sport Intelligence Rival', group: 'Sport Intelligence', icon: Crosshair },
   { id: 'live_match', label: 'Statistik Tanding Live', group: 'Sport Intelligence', icon: Radio },
@@ -88,6 +91,10 @@ const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   athlete_eval: {
     title: 'Catatan Hasil Latihan & Analisa SWOT Atlet',
     subtitle: 'Evaluasi skor teknik, stamina, kecepatan, disiplin, dan pemetaan SWOT atlet',
+  },
+  physical_test: {
+    title: 'Tes Fisik Atlet & Grafik Sarang Laba-Laba',
+    subtitle: 'Evaluasi 6 komponen fisik biomotor atlet dalam grafik radar serta perbandingan progres dan rata-rata dojang',
   },
   match_history: {
     title: 'Riwayat Tanding & Pencapaian Atlet',
@@ -498,6 +505,17 @@ function DojangWorkspace() {
                   onAddTrainingLog={data.addTrainingLog}
                   onSaveAthleteSwot={data.saveAthleteSwot}
                   onLogWhatsApp={data.addWhatsAppLog}
+                />
+              )}
+
+              {activeNav === 'physical_test' && (
+                <PhysicalTestView
+                  students={data.students}
+                  physicalTests={data.physicalTests}
+                  defaultCoachName={defaultCoach}
+                  onAddPhysicalTest={data.addPhysicalTest}
+                  onUpdatePhysicalTest={data.updatePhysicalTest}
+                  onDeletePhysicalTest={data.deletePhysicalTest}
                 />
               )}
 

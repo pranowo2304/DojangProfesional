@@ -26,6 +26,7 @@ import {
   LiveMatch,
   MatchHistoryRecord,
   Payment,
+  PhysicalTest,
   Rival,
   Schedule,
   Student,
@@ -48,6 +49,7 @@ export function useDojangData() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [materials, setMaterials] = useState<TrainingMaterial[]>([]);
   const [trainingLogs, setTrainingLogs] = useState<TrainingLog[]>([]);
+  const [physicalTests, setPhysicalTests] = useState<PhysicalTest[]>([]);
   const [athleteSwots, setAthleteSwots] = useState<AthleteSwot[]>([]);
   const [rivals, setRivals] = useState<Rival[]>([]);
   const [liveMatches, setLiveMatches] = useState<LiveMatch[]>([]);
@@ -103,6 +105,7 @@ export function useDojangData() {
         attList,
         matList,
         logList,
+        physList,
         swotList,
         rivList,
         histList,
@@ -115,6 +118,7 @@ export function useDojangData() {
         fetchCollection<AttendanceRecord>('attendance', 200),
         fetchCollection<TrainingMaterial>('trainingMaterials', 80),
         fetchCollection<TrainingLog>('trainingLogs', 120),
+        fetchCollection<PhysicalTest>('physicalTests', 150),
         fetchCollection<AthleteSwot>('athleteSwots', 80),
         fetchCollection<Rival>('rivals', 60),
         fetchCollection<MatchHistoryRecord>('matchHistory', 120),
@@ -128,6 +132,7 @@ export function useDojangData() {
       setAttendance(attList.sort((a, b) => b.date.localeCompare(a.date)));
       setMaterials(matList.sort((a, b) => b.date.localeCompare(a.date)));
       setTrainingLogs(logList.sort((a, b) => b.date.localeCompare(a.date)));
+      setPhysicalTests(physList.sort((a, b) => b.date.localeCompare(a.date)));
       setAthleteSwots(swotList);
       setRivals(rivList);
       setMatchHistory(histList.sort((a, b) => b.date.localeCompare(a.date)));
@@ -679,6 +684,87 @@ export function useDojangData() {
     [uid, fetchCollection],
   );
 
+  const addPhysicalTest = useCallback(
+    async (input: Omit<PhysicalTest, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => {
+      if (!uid) return;
+      const id = generateSafeId('phys');
+      const clampScore = (v: number) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        studentId: input.studentId,
+        studentName: clampText(input.studentName, 120),
+        date: clampText(input.date, 20),
+        testTitle: clampText(input.testTitle, 160),
+        enduranceScore: clampScore(input.enduranceScore),
+        speedScore: clampScore(input.speedScore),
+        strengthScore: clampScore(input.strengthScore),
+        agilityScore: clampScore(input.agilityScore),
+        flexibilityScore: clampScore(input.flexibilityScore),
+        powerScore: clampScore(input.powerScore),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (input.evaluatorName?.trim()) {
+        payload.evaluatorName = clampText(input.evaluatorName, 100);
+      }
+      if (input.coachNotes?.trim()) {
+        payload.coachNotes = clampText(input.coachNotes, 1000);
+      }
+      try {
+        await setDoc(doc(db, 'physicalTests', id), payload);
+        const list = await fetchCollection<PhysicalTest>('physicalTests', 150);
+        setPhysicalTests(list.sort((a, b) => b.date.localeCompare(a.date)));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `physicalTests/${id}`);
+      }
+    },
+    [uid, fetchCollection],
+  );
+
+  const updatePhysicalTest = useCallback(
+    async (
+      id: string,
+      updates: Partial<
+        Omit<PhysicalTest, 'id' | 'ownerId' | 'studentId' | 'studentName' | 'createdAt' | 'updatedAt'>
+      >,
+    ) => {
+      if (!uid) return;
+      const clampScore = (v: number) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.date !== undefined) payload.date = clampText(updates.date, 20);
+      if (updates.testTitle !== undefined) payload.testTitle = clampText(updates.testTitle, 160);
+      if (updates.evaluatorName !== undefined) payload.evaluatorName = clampText(updates.evaluatorName, 100);
+      if (updates.enduranceScore !== undefined) payload.enduranceScore = clampScore(updates.enduranceScore);
+      if (updates.speedScore !== undefined) payload.speedScore = clampScore(updates.speedScore);
+      if (updates.strengthScore !== undefined) payload.strengthScore = clampScore(updates.strengthScore);
+      if (updates.agilityScore !== undefined) payload.agilityScore = clampScore(updates.agilityScore);
+      if (updates.flexibilityScore !== undefined) payload.flexibilityScore = clampScore(updates.flexibilityScore);
+      if (updates.powerScore !== undefined) payload.powerScore = clampScore(updates.powerScore);
+      if (updates.coachNotes !== undefined) payload.coachNotes = clampText(updates.coachNotes, 1000);
+      try {
+        await updateDoc(doc(db, 'physicalTests', id), payload);
+        const list = await fetchCollection<PhysicalTest>('physicalTests', 150);
+        setPhysicalTests(list.sort((a, b) => b.date.localeCompare(a.date)));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `physicalTests/${id}`);
+      }
+    },
+    [uid, fetchCollection],
+  );
+
+  const deletePhysicalTest = useCallback(
+    async (id: string) => {
+      if (!uid) return;
+      try {
+        await deleteDoc(doc(db, 'physicalTests', id));
+        setPhysicalTests((prev) => prev.filter((item) => item.id !== id));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `physicalTests/${id}`);
+      }
+    },
+    [uid],
+  );
+
   const saveAthleteSwot = useCallback(
     async (input: Omit<AthleteSwot, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => {
       if (!uid) return;
@@ -986,6 +1072,7 @@ export function useDojangData() {
     attendance,
     materials,
     trainingLogs,
+    physicalTests,
     athleteSwots,
     rivals,
     liveMatches,
@@ -1008,6 +1095,9 @@ export function useDojangData() {
     updateTrainingMaterial,
     deleteTrainingMaterial,
     addTrainingLog,
+    addPhysicalTest,
+    updatePhysicalTest,
+    deletePhysicalTest,
     saveAthleteSwot,
     addRival,
     updateRival,

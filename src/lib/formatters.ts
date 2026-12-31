@@ -39,6 +39,22 @@ export function formatMonthLabel(monthKey: string): string {
   return monthKey;
 }
 
+export function formatDateID(isoDate: string): string {
+  if (!isoDate) return '—';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const [year, month, day] = parts;
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+  const idx = Number(month) - 1;
+  if (idx >= 0 && idx < 12 && year && day) {
+    return `${Number(day)} ${months[idx]} ${year}`;
+  }
+  return isoDate;
+}
+
 export function generateSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${Date.now()}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);

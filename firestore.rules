@@ -226,6 +226,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPhysicalTest(data) {
+      return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'date', 'testTitle', 'enduranceScore', 'speedScore', 'strengthScore', 'agilityScore', 'flexibilityScore', 'powerScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'date', 'testTitle', 'evaluatorName', 'enduranceScore', 'speedScore', 'strengthScore', 'agilityScore', 'flexibilityScore', 'powerScore', 'coachNotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.studentId)
+        && isStringBounded(data.studentName, 2, 120)
+        && isStringBounded(data.date, 4, 20)
+        && isStringBounded(data.testTitle, 2, 160)
+        && isOptionalStringBounded(data, 'evaluatorName', 100)
+        && isValidNumber(data.enduranceScore, 0, 100)
+        && isValidNumber(data.speedScore, 0, 100)
+        && isValidNumber(data.strengthScore, 0, 100)
+        && isValidNumber(data.agilityScore, 0, 100)
+        && isValidNumber(data.flexibilityScore, 0, 100)
+        && isValidNumber(data.powerScore, 0, 100)
+        && isOptionalStringBounded(data, 'coachNotes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAthleteSwot(data) {
       return data.keys().hasAll(['ownerId', 'studentId', 'studentName', 'strengths', 'weaknesses', 'opportunities', 'threats', 'source', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'studentId', 'studentName', 'strengths', 'weaknesses', 'opportunities', 'threats', 'actionPlan', 'source', 'createdAt', 'updatedAt'])
@@ -468,6 +489,23 @@ service cloud.firestore {
           (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'sessionTitle', 'techniqueScore', 'staminaScore', 'speedScore', 'disciplineScore', 'coachNotes', 'updatedAt']))
         );
       allow delete: if isVerified() && isValidId(logId) && (isOwnerUid(existing().ownerId) || isAdmin());
+    }
+
+    match /physicalTests/{testId} {
+      allow get: if isVerified() && isValidId(testId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(testId)
+        && isValidPhysicalTest(incoming()) && hasValidCreateTimestamps(incoming())
+        && studentBelongsToOwner(incoming().studentId, request.auth.uid);
+      allow update: if isVerified() && isValidId(testId)
+        && isValidPhysicalTest(incoming()) && hasValidUpdateTimestamps(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().studentId == existing().studentId
+        && (
+          isAdmin() ||
+          (isOwnerUid(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'testTitle', 'evaluatorName', 'enduranceScore', 'speedScore', 'strengthScore', 'agilityScore', 'flexibilityScore', 'powerScore', 'coachNotes', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(testId) && (isOwnerUid(existing().ownerId) || isAdmin());
     }
 
     match /athleteSwots/{swotId} {

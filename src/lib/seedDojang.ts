@@ -486,6 +486,75 @@ export async function seedSampleDojangData(ownerId: string): Promise<void> {
     updatedAt: ts,
   });
 
+  // 4 Physical Fitness Tests (for spider-web radar chart & progress comparison)
+  const samplePhysicalTests = [
+    {
+      id: `phys_demo_1_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      date: '2026-09-10',
+      testTitle: 'Tes Fisik Pra-Musim Triwulan III',
+      evaluatorName: 'Sabeumnim Hendra Wijaya',
+      enduranceScore: 78,
+      speedScore: 84,
+      strengthScore: 76,
+      agilityScore: 82,
+      flexibilityScore: 80,
+      powerScore: 81,
+      coachNotes: 'Kecepatan kaki depan dan kelincahan sangat baik, stamina ronde 3 dan core strength perlu ditingkatkan menjelang Kejurnas.',
+    },
+    {
+      id: `phys_demo_2_${ownerId.slice(0, 6)}`,
+      studentId: stu1,
+      studentName: 'Rafa Pratama Putra',
+      date: today,
+      testTitle: 'Tes Fisik Berkala Pra-Kejurnas',
+      evaluatorName: 'Sabeumnim Hendra Wijaya',
+      enduranceScore: 86,
+      speedScore: 91,
+      strengthScore: 83,
+      agilityScore: 89,
+      flexibilityScore: 85,
+      powerScore: 88,
+      coachNotes: 'Peningkatan merata pada 6 komponen fisik setelah blok HIIT dan pliometrik 6 minggu. Siap turun di kelas Under 58kg.',
+    },
+    {
+      id: `phys_demo_3_${ownerId.slice(0, 6)}`,
+      studentId: stu2,
+      studentName: 'Nadia Kusuma Dewi',
+      date: today,
+      testTitle: 'Tes Fisik Berkala Pra-Kejurnas',
+      evaluatorName: 'Sabeum Rina Kartika',
+      enduranceScore: 84,
+      speedScore: 88,
+      strengthScore: 74,
+      agilityScore: 90,
+      flexibilityScore: 93,
+      powerScore: 79,
+      coachNotes: 'Kelenturan split dan footwork kelincahan unggulan di kategori putri; tambah latihan kekuatan otot tungkai & daya ledak.',
+    },
+    {
+      id: `phys_demo_4_${ownerId.slice(0, 6)}`,
+      studentId: stu3,
+      studentName: 'Bima Satria Nugraha',
+      date: today,
+      testTitle: 'Tes Fisik Berkala Dojang',
+      evaluatorName: 'Sabeumnim Hendra Wijaya',
+      enduranceScore: 75,
+      speedScore: 79,
+      strengthScore: 87,
+      agilityScore: 74,
+      flexibilityScore: 70,
+      powerScore: 89,
+      coachNotes: 'Power tendangan dan kekuatan core sangat menonjol. Fokus 4 minggu ke depan pada mobilitas pinggul dan kelincahan shuttle.',
+    },
+  ];
+
+  for (const pt of samplePhysicalTests) {
+    const { id, ...rest } = pt;
+    batch.set(doc(db, 'physicalTests', id), { ownerId, ...rest, createdAt: ts, updatedAt: ts });
+  }
+
   // 2 Rivals with real World Taekwondo YouTube highlight URLs
   batch.set(doc(db, 'rivals', `riv_demo_1_${ownerId.slice(0, 6)}`), {
     ownerId,

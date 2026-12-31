@@ -7,6 +7,7 @@ export type NavSection =
   | 'schedule'
   | 'materials'
   | 'athlete_eval'
+  | 'physical_test'
   | 'sport_intel'
   | 'live_match'
   | 'match_history'
@@ -204,6 +205,72 @@ export interface TrainingLog {
   staminaScore: number;
   speedScore: number;
   disciplineScore: number;
+  coachNotes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export const PHYSICAL_TEST_AXES = [
+  {
+    key: 'enduranceScore',
+    label: 'Daya Tahan',
+    shortLabel: 'Daya Tahan',
+    protocol: 'Beep Test / Lari 12 Menit (VO2 Max)',
+    accentHex: '#2563EB',
+  },
+  {
+    key: 'speedScore',
+    label: 'Kecepatan',
+    shortLabel: 'Kecepatan',
+    protocol: 'Sprint 20m & Frekuensi Tendangan 10 Detik',
+    accentHex: '#0284C7',
+  },
+  {
+    key: 'strengthScore',
+    label: 'Kekuatan',
+    shortLabel: 'Kekuatan',
+    protocol: 'Push-up, Sit-up & Plank Core 1 Menit',
+    accentHex: '#DC2626',
+  },
+  {
+    key: 'agilityScore',
+    label: 'Kelincahan',
+    shortLabel: 'Kelincahan',
+    protocol: 'Shuttle Run 4x10m & Step Footwork',
+    accentHex: '#7C3AED',
+  },
+  {
+    key: 'flexibilityScore',
+    label: 'Kelenturan',
+    shortLabel: 'Kelenturan',
+    protocol: 'Side/Front Split & Sit-and-Reach',
+    accentHex: '#059669',
+  },
+  {
+    key: 'powerScore',
+    label: 'Daya Ledak',
+    shortLabel: 'Daya Ledak',
+    protocol: 'Vertical Jump & Power Kick Target',
+    accentHex: '#D97706',
+  },
+] as const;
+
+export type PhysicalTestScoreKey = (typeof PHYSICAL_TEST_AXES)[number]['key'];
+
+export interface PhysicalTest {
+  id: string;
+  ownerId: string;
+  studentId: string;
+  studentName: string;
+  date: string;
+  testTitle: string;
+  evaluatorName?: string;
+  enduranceScore: number;
+  speedScore: number;
+  strengthScore: number;
+  agilityScore: number;
+  flexibilityScore: number;
+  powerScore: number;
   coachNotes?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
